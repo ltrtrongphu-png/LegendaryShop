@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: ${{ matrix.edition }} — Spigot API ${{ matrix.minecraft-api-version }}
+    name: \${{ matrix.edition }} — Spigot API \${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -23,47 +23,51 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
+
       - name: Build and test Standard edition
         if: matrix.edition == 'standard'
-        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
+        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+
       - name: Build, test and obfuscate Premium edition
         if: matrix.edition == 'premium'
-        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
-      - name: Verify Premium protected archive
-        if: matrix.edition == 'premium'
-        run: |
-          test -s target/LegendaryShop-Pre1.0.0-protected.jar
-          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^plugin.yml$'
-          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^edition.properties$'
+        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+
       - name: Verify Standard edition package
         if: matrix.edition == 'standard'
         run: |
           test -s target/LegendaryShop-1.0.0.jar
-          jar tf target/LegendaryShop-1.0.0.jar | grep -q '^plugin.yml
-
-          jar tf target/LegendaryShop-1.0.0.jar | grep -q '^edition.properties
-
-          unzip -p target/LegendaryShop-1.0.0.jar edition.properties | grep -qx 'edition=STANDARD'
-          if jar tf target/LegendaryShop-1.0.0.jar | grep -q '^com/example/legendaryshop/premium/'; then
+          jar tf target/LegendaryShop-1.0.0.jar | grep -Fqx 'plugin.yml'
+          jar tf target/LegendaryShop-1.0.0.jar | grep -Fqx 'edition.properties'
+          unzip -p target/LegendaryShop-1.0.0.jar edition.properties | grep -Fqx 'edition=STANDARD'
+          if jar tf target/LegendaryShop-1.0.0.jar | grep -Fq 'com/example/legendaryshop/premium/'; then
             echo "Standard package must not contain Premium implementation classes."
             exit 1
           fi
+
+      - name: Verify Premium protected archive
+        if: matrix.edition == 'premium'
+        run: |
+          test -s target/LegendaryShop-Pre1.0.0-protected.jar
+          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -Fqx 'plugin.yml'
+          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -Fqx 'edition.properties'
+          unzip -p target/LegendaryShop-Pre1.0.0-protected.jar edition.properties | grep -Fqx 'edition=PREMIUM'
+
       - name: Prepare single Premium distribution JAR
         if: matrix.edition == 'premium' && matrix.minecraft-api-version == '1.21'
         run: |
           cp target/LegendaryShop-Pre1.0.0-protected.jar target/LegendaryShop-Pre1.0.0.jar
           test -s target/LegendaryShop-Pre1.0.0.jar
-          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -q '^plugin.yml
+          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -Fqx 'plugin.yml'
+          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -Fqx 'edition.properties'
+          unzip -p target/LegendaryShop-Pre1.0.0.jar edition.properties | grep -Fqx 'edition=PREMIUM'
 
-          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -q '^edition.properties
-
-          unzip -p target/LegendaryShop-Pre1.0.0.jar edition.properties | grep -qx 'edition=PREMIUM'
       - name: Upload Standard JAR (single universal build)
         if: matrix.edition == 'standard' && matrix.minecraft-api-version == '1.21'
         uses: actions/upload-artifact@v4
@@ -71,6 +75,7 @@ jobs:
           name: LegendaryShop-Standard
           path: target/LegendaryShop-1.0.0.jar
           if-no-files-found: error
+
       - name: Upload Premium JAR (single universal build)
         if: matrix.edition == 'premium' && matrix.minecraft-api-version == '1.21'
         uses: actions/upload-artifact@v4
