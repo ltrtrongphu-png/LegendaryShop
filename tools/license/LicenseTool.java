@@ -25,8 +25,8 @@ public final class LicenseTool {
                 generateKeys(Path.of(args[1]), Path.of(args[2]));
             }
             case "sign" -> {
-                if (args.length != 5) usageAndExit();
-                sign(Path.of(args[1]), args[2], args[3], Path.of(args[4]));
+                if (args.length != 6) usageAndExit();
+                sign(Path.of(args[1]), args[2], args[3], args[4], Path.of(args[5]));
             }
             default -> usageAndExit();
         }
@@ -42,18 +42,23 @@ public final class LicenseTool {
         System.out.println("Key pair generated. Keep the private key offline and never commit it.");
     }
 
-    private static void sign(Path privatePath, String licensee, String expiry, Path output) throws Exception {
+    private static void sign(Path privatePath, String licensee, String expiry,
+                             String serverFingerprint, Path output) throws Exception {
         if (licensee.isBlank() || licensee.contains("|")) {
             throw new IllegalArgumentException("Licensee must be non-empty and cannot contain '|'.");
         }
         if (!"NEVER".equalsIgnoreCase(expiry)) LocalDate.parse(expiry);
+        if (serverFingerprint == null || !serverFingerprint.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Server fingerprint must be a 64-character lowercase SHA-256 hex value.");
+        }
 
         String pem = Files.readString(privatePath);
         String normalized = pem.replace("-----BEGIN PRIVATE KEY-----", "")
                 .replace("-----END PRIVATE KEY-----", "").replaceAll("\\s", "");
         PrivateKey privateKey = KeyFactory.getInstance("Ed25519")
                 .generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(normalized)));
-        String payload = "LEGENDARYSHOP-PREMIUM|1|" + licensee + "|" + expiry.toUpperCase();
+        String payload = "LEGENDARYSHOP-PREMIUM|1|" + licensee + "|"
+                + expiry.toUpperCase() + "|" + serverFingerprint;
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         Signature signer = Signature.getInstance("Ed25519");
         signer.initSign(privateKey);
@@ -61,7 +66,9 @@ public final class LicenseTool {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) + "."
                 + Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign());
         Files.writeString(output, token + System.lineSeparator(), StandardCharsets.UTF_8);
-        System.out.println("Signed license written to " + output + ". Keep the private key offline.");
+        System.out.println("Server-bound signed license written to " + output + ".");
+        System.out.println("The token is valid only for the supplied server fingerprint.");
+        System.out.println("Keep the private key offline and never commit it.");
     }
 
     private static String pem(String label, byte[] bytes) {
@@ -72,7 +79,7 @@ public final class LicenseTool {
 
     private static void usage() {
         System.out.println("LicenseTool keygen <private.pem> <public.pem>");
-        System.out.println("LicenseTool sign <private.pem> <licensee> <yyyy-MM-dd|NEVER> <license.token>");
+        System.out.println("LicenseTool sign <private.pem> <licensee> <yyyy-MM-dd|NEVER> <server-fingerprint> <license.token>");
     }
 
     private static void usageAndExit() {

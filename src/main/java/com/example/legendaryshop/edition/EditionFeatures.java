@@ -29,6 +29,10 @@ public class EditionFeatures {
         return "No license required.";
     }
 
+    public String getServerFingerprint() {
+        return "Not applicable.";
+    }
+
     public double getUnitPrice(Player player, PurchaseContext context) {
         return context.getPrice();
     }

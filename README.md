@@ -48,7 +48,7 @@ license:
 
 ### Configure signed licenses before customer distribution
 
-The Premium license verifier uses Ed25519 signatures and performs verification offline. No external activation service or network call is made.
+The Premium license verifier uses Ed25519 signatures and performs verification offline. Each token is bound to the target installation fingerprint, derived from the host name, operating-system identity, configured bind address, server port, online-mode setting and absolute plugin data-folder path. No external activation service or network call is made. Moving the server to another host, port or data-folder path requires a newly issued token.
 
 1. Compile the offline helper with Java 21: \`javac tools/license/LicenseTool.java\`.
 2. Generate a key pair: \`java -cp tools/license LicenseTool keygen legendaryshop-private.pem legendaryshop-public.pem\`.
@@ -57,7 +57,7 @@ The Premium license verifier uses Ed25519 signatures and performs verification o
 5. Issue a token: \`java -cp tools/license LicenseTool sign legendaryshop-private.pem "Customer Name" 2027-12-31 license.token\`. Use \`NEVER\` instead of a date only when issuing a perpetual license.
 6. Copy the token string into \`license.token\`, set \`license.required: true\`, and rebuild the Premium artifact.
 
-When \`license.required: false\`, Premium runs in developer mode so the project owner can test the features before configuring a production signing key. This is not a protected customer distribution mode. The token currently validates product, licensee and expiry; it is not tied to a single machine or server instance.
+When \`license.required: false\`, Premium runs in developer mode so the project owner can test the features before configuring a production signing key. This is not a protected customer distribution mode. The token validates product, licensee, expiry and the target server fingerprint. The fingerprint is a practical copy-deterrent, not hardware attestation: a determined host administrator may spoof system identifiers, and a full server migration requires reissuing the license.
 
 ## Obfuscation and intellectual property
 

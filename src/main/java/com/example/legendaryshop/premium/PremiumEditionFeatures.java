@@ -25,16 +25,20 @@ public final class PremiumEditionFeatures extends EditionFeatures {
     private final boolean licenseRequired;
     private final boolean licenseActive;
     private final String licenseStatus;
+    private final String serverFingerprint;
 
     public PremiumEditionFeatures(LegendaryShop plugin) {
         super(plugin);
         this.dataFile = new File(plugin.getDataFolder(), "premium-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
         this.licenseRequired = true;
+        this.serverFingerprint = PremiumLicenseVerifier.createServerFingerprint(plugin);
+        plugin.getLogger().info("LegendaryShop Premium server fingerprint: " + serverFingerprint);
 
         PremiumLicenseVerifier.Verification verification = PremiumLicenseVerifier.verify(
                 plugin.getConfig().getString("license.public-key", ""),
-                plugin.getConfig().getString("license.token", ""));
+                plugin.getConfig().getString("license.token", ""),
+                serverFingerprint);
         if (verification.valid()) {
             this.licenseActive = true;
             this.licenseStatus = "Valid for " + verification.licensee()
@@ -63,6 +67,11 @@ public final class PremiumEditionFeatures extends EditionFeatures {
     @Override
     public String getLicenseStatus() {
         return licenseStatus;
+    }
+
+    @Override
+    public String getServerFingerprint() {
+        return serverFingerprint;
     }
 
     @Override
@@ -190,6 +199,7 @@ public final class PremiumEditionFeatures extends EditionFeatures {
         sender.sendMessage(ChatColor.GOLD + "LegendaryShop Premium license");
         sender.sendMessage((licenseActive ? ChatColor.GREEN : ChatColor.RED) + licenseStatus);
         sender.sendMessage(ChatColor.GRAY + "Enforcement: " + (licenseRequired ? "required" : "developer mode"));
+        sender.sendMessage(ChatColor.GRAY + "Server fingerprint: " + serverFingerprint);
     }
 
     private void sendTopItems(CommandSender sender) {
