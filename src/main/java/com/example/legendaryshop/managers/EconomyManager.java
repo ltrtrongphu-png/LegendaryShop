@@ -1,34 +1,34 @@
 package com.example.legendaryshop.managers;
 
+import com.example.legendaryshop.LegendaryShop;
 import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
-import com.example.legendaryshop.LegendaryShop;
-
-public class EconomyManager {
-
+public final class EconomyManager {
     private final LegendaryShop plugin;
     private Economy economy;
 
     public EconomyManager(LegendaryShop plugin) {
         this.plugin = plugin;
-        setup();
+        reload();
     }
 
-    private boolean setup() {
-        if (plugin.getServer().getPluginManager().getPlugin("Vault") == null) {
-            plugin.getLogger().warning("Khong tim thay Vault! Cac danh muc mua bang tien se khong hoat dong.");
-            return false;
+    public void reload() {
+        economy = null;
+        if (!plugin.getServer().getPluginManager().isPluginEnabled("Vault")) {
+            plugin.getLogger().warning("Vault is not enabled; money transactions are unavailable.");
+            return;
         }
-        RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
-        if (rsp == null) {
-            plugin.getLogger().warning("Khong tim thay plugin economy nao dang ky voi Vault!");
-            return false;
+        RegisteredServiceProvider<Economy> registration =
+                plugin.getServer().getServicesManager().getRegistration(Economy.class);
+        if (registration == null || registration.getProvider() == null) {
+            plugin.getLogger().warning("No economy provider is registered with Vault.");
+            return;
         }
-        this.economy = rsp.getProvider();
-        return true;
+        economy = registration.getProvider();
     }
 
     public boolean isAvailable() {
@@ -36,22 +36,48 @@ public class EconomyManager {
     }
 
     public double getBalance(Player player) {
-        if (!isAvailable()) return 0;
-        return economy.getBalance((OfflinePlayer) player);
+        if (!isAvailable()) return 0.0;
+        try {
+            return economy.getBalance((OfflinePlayer) player);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Could not read balance for " + player.getName() + ": " + exception.getMessage());
+            return 0.0;
+        }
     }
 
     public boolean has(Player player, double amount) {
-        if (!isAvailable()) return false;
-        return economy.has((OfflinePlayer) player, amount);
+        if (!isAvailable() || !Double.isFinite(amount) || amount < 0.0) return false;
+        try {
+            return economy.has((OfflinePlayer) player, amount);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Could not check balance for " + player.getName() + ": " + exception.getMessage());
+            return false;
+        }
     }
 
-    public void withdraw(Player player, double amount) {
-        if (!isAvailable()) return;
-        economy.withdrawPlayer((OfflinePlayer) player, amount);
+    public boolean withdraw(Player player, double amount) {
+        if (!isValidTransaction(amount) || !isAvailable()) return false;
+        try {
+            EconomyResponse response = economy.withdrawPlayer((OfflinePlayer) player, amount);
+            return response != null && response.transactionSuccess();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe("Vault withdrawal failed for " + player.getName() + ": " + exception.getMessage());
+            return false;
+        }
     }
 
-    public void deposit(Player player, double amount) {
-        if (!isAvailable()) return;
-        economy.depositPlayer((OfflinePlayer) player, amount);
+    public boolean deposit(Player player, double amount) {
+        if (!isValidTransaction(amount) || !isAvailable()) return false;
+        try {
+            EconomyResponse response = economy.depositPlayer((OfflinePlayer) player, amount);
+            return response != null && response.transactionSuccess();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe("Vault deposit failed for " + player.getName() + ": " + exception.getMessage());
+            return false;
+        }
+    }
+
+    private boolean isValidTransaction(double amount) {
+        return Double.isFinite(amount) && amount > 0.0;
     }
 }

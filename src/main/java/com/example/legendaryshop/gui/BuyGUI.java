@@ -44,14 +44,20 @@ public class BuyGUI {
 
         int maxStack = context.getDisplayMaterial().getMaxStackSize();
         if (maxStack <= 0) maxStack = 64;
+        maxStack = Math.max(1, Math.min(maxStack,
+                plugin.getConfig().getInt("security.max-quantity-per-purchase", 64)));
 
         // Cac nut dieu chinh so luong (chi hien neu item stack duoc > 1, vd spawner/tripwire cung stack 64 nen van cho dieu chinh)
         inv.setItem(9, GuiUtil.item(Material.LIME_DYE, "&a1", "&7Dat so luong = 1"));
         inv.setItem(10, GuiUtil.item(Material.RED_DYE, "&c-10", "&7Giam 10"));
         inv.setItem(11, GuiUtil.item(Material.RED_DYE, "&c-1", "&7Giam 1"));
 
-        double totalPrice = context.getPrice() * quantity;
-        String currencyLabel = context.getCurrency() == CurrencyType.MONEY ? ("$" + formatNumber(totalPrice)) : (formatNumber(totalPrice) + " Shards");
+        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
+        String currencyLabel = Double.isFinite(totalPrice)
+                ? (context.getCurrency() == CurrencyType.MONEY
+                    ? ("$" + formatNumber(totalPrice))
+                    : (formatNumber(totalPrice) + " Shards"))
+                : "Giá cấu hình không hợp lệ";
 
         inv.setItem(13, GuiUtil.item(context.getDisplayMaterial(),
                 "&f" + name + " &7x" + quantity,

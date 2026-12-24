@@ -7,8 +7,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import java.util.HashMap;
 import java.util.Map;
 
-public class SellManager {
-
+public final class SellManager {
     private final LegendaryShop plugin;
     private final Map<Material, Double> prices = new HashMap<>();
 
@@ -20,15 +19,24 @@ public class SellManager {
     public void load() {
         prices.clear();
         ConfigurationSection section = plugin.getConfig().getConfigurationSection("sell.prices");
-        if (section == null) return;
+        if (section == null) {
+            plugin.getLogger().warning("No sell.prices section was found; selling is disabled until configured.");
+            return;
+        }
         for (String key : section.getKeys(false)) {
-            Material material = Material.matchMaterial(key.toUpperCase());
+            Material material = Material.matchMaterial(key);
             if (material == null) {
-                plugin.getLogger().warning("Khong tim thay Material: " + key + " trong sell.prices, da bo qua.");
+                plugin.getLogger().warning("Unknown material in sell.prices: " + key);
                 continue;
             }
-            prices.put(material, section.getDouble(key));
+            double price = section.getDouble(key, Double.NaN);
+            if (!Double.isFinite(price) || price <= 0.0) {
+                plugin.getLogger().warning("Invalid sell price for " + key + "; expected a finite value greater than zero.");
+                continue;
+            }
+            prices.put(material, price);
         }
+        plugin.getLogger().info("Loaded " + prices.size() + " sell prices.");
     }
 
     public boolean isEnabled() {
@@ -36,10 +44,14 @@ public class SellManager {
     }
 
     public boolean isSellable(Material material) {
-        return prices.containsKey(material);
+        return material != null && prices.containsKey(material);
     }
 
     public double getUnitPrice(Material material) {
         return prices.getOrDefault(material, 0.0);
+    }
+
+    public int getConfiguredMaterialCount() {
+        return prices.size();
     }
 }

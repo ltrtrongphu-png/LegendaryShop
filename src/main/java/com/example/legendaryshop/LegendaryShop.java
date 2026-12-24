@@ -7,6 +7,7 @@ import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
+import com.example.legendaryshop.listeners.ShopSessionListener;
 import com.example.legendaryshop.managers.EconomyManager;
 import com.example.legendaryshop.managers.SellManager;
 import com.example.legendaryshop.managers.ShardsManager;
@@ -17,8 +18,7 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class LegendaryShop extends JavaPlugin {
-
+public final class LegendaryShop extends JavaPlugin {
     private static LegendaryShop instance;
 
     private EconomyManager economyManager;
@@ -32,128 +32,106 @@ public class LegendaryShop extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
 
-        this.economyManager = new EconomyManager(this);
-        this.shardsManager = new ShardsManager(this);
-        this.spawnerManager = new SpawnerManager(this);
-        this.shopManager = new ShopManager();
-        this.sellManager = new SellManager(this);
+        economyManager = new EconomyManager(this);
+        shardsManager = new ShardsManager(this);
+        spawnerManager = new SpawnerManager(this);
+        shopManager = new ShopManager();
+        sellManager = new SellManager(this);
 
         getCommand("shop").setExecutor(new ShopCommand(this));
-        getCommand("legendaryshopadmin").setExecutor(new ShopAdminCommand(this));
+        ShopAdminCommand adminCommand = new ShopAdminCommand(this);
+        getCommand("legendaryshopadmin").setExecutor(adminCommand);
+        getCommand("legendaryshopadmin").setTabCompleter(adminCommand);
         getCommand("sell").setExecutor(new SellCommand(this));
         getCommand("sellall").setExecutor(new SellAllCommand(this));
         getCommand("sellgui").setExecutor(new SellGuiCommand(this));
 
         getServer().getPluginManager().registerEvents(new InventoryClickListener(this), this);
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
+        getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 
-        getLogger().info("LegendaryShop da duoc kich hoat!");
+        getLogger().info("LegendaryShop Premium " + getDescription().getVersion() + " enabled.");
         if (!economyManager.isAvailable()) {
-            getLogger().warning("Vault/Economy khong san sang -> cac danh muc End/Nether/Gear/Food se khong mua duoc.");
+            getLogger().warning("Vault/economy provider unavailable; money purchases and selling are disabled.");
         }
         if (!shardsManager.isAvailable()) {
-            getLogger().warning("XShards khong duoc cai -> Shard Shop se khong mua duoc.");
+            getLogger().warning("XShards is not enabled; the Shards shop is unavailable.");
         }
-        if (!shardsManager.isBalanceCheckAvailable()) {
-            getLogger().warning("PlaceholderAPI khong san sang -> khong the kiem tra so du Shards truoc khi mua (van co the tru am neu XShards khong tu chan).");
+        if (shardsManager.isAvailable() && !shardsManager.isBalanceCheckAvailable()
+                && !getConfig().getBoolean("security.allow-unverified-shard-withdrawal", false)) {
+            getLogger().warning("Shards purchases are fail-closed until PlaceholderAPI balance verification is available.");
         }
         if (!spawnerManager.isAvailable()) {
-            getLogger().warning("SmartSpawner khong duoc cai -> khong the dua spawner cho nguoi choi.");
+            getLogger().warning("SmartSpawner is not enabled; spawner delivery is unavailable.");
         }
         validateIntegrationConfig();
     }
 
-    /**
-     * Kiem tra nhanh cac key config bat buoc cho phan tich hop (XShards, SmartSpawner)
-     * ngay luc khoi dong, thay vi de nguoi choi mua hang xong moi phat hien bi thieu/sai ten key.
-     */
     private void validateIntegrationConfig() {
         String[][] requiredKeys = {
-                {"integrations.xshards.remove-command", "Lenh tru Shards khi mua hang (dung 'remove-command', KHONG phai 'take-command')"},
-                {"integrations.xshards.give-command", "Lenh cong Shards"},
-                {"integrations.xshards.balance-placeholder", "Placeholder PlaceholderAPI de doc so du Shards"},
-                {"integrations.smartspawner.give-command", "Lenh dua spawner cho nguoi choi"},
+                {"integrations.xshards.remove-command", "XShards withdrawal command"},
+                {"integrations.xshards.give-command", "XShards refund command"},
+                {"integrations.xshards.balance-placeholder", "PlaceholderAPI balance placeholder"},
+                {"integrations.smartspawner.give-command", "SmartSpawner delivery command"}
         };
         for (String[] entry : requiredKeys) {
             if (getConfig().getString(entry[0]) == null) {
-                getLogger().severe("[LegendaryShop] THIEU config key '" + entry[0] + "' (" + entry[1]
-                        + "). Chuc nang lien quan se KHONG hoat dong cho den khi them dong nay vao config.yml!");
+                getLogger().severe("Missing config key '" + entry[0] + "' (" + entry[1] + ").");
             }
         }
         if (!getConfig().isConfigurationSection("shard-shop.spawners")) {
-            getLogger().severe("[LegendaryShop] Khong tim thay 'shard-shop.spawners' trong config.yml (chu y: phai viet thuong "
-                    + "'spawners', khong phai 'SPAWNERS'). Shard Shop se khong hien thi spawner nao ca!");
+            getLogger().severe("Missing shard-shop.spawners section; no spawners will be listed.");
         }
+    }
+
+    public void reloadPluginConfiguration() {
+        reloadConfig();
+        if (economyManager != null) economyManager.reload();
+        if (shardsManager != null) shardsManager.reload();
+        if (sellManager != null) sellManager.load();
+        validateIntegrationConfig();
     }
 
     @Override
     public void onDisable() {
-        getLogger().info("LegendaryShop da tat.");
+        if (shopManager != null) shopManager.clearAll();
+        instance = null;
+        getLogger().info("LegendaryShop has been disabled.");
     }
 
-    public static LegendaryShop getInstance() {
-        return instance;
-    }
-
-    public EconomyManager getEconomyManager() {
-        return economyManager;
-    }
-
-    public ShardsManager getShardsManager() {
-        return shardsManager;
-    }
-
-    public SpawnerManager getSpawnerManager() {
-        return spawnerManager;
-    }
-
-    public ShopManager getShopManager() {
-        return shopManager;
-    }
-
-    public SellManager getSellManager() {
-        return sellManager;
-    }
+    public static LegendaryShop getInstance() { return instance; }
+    public EconomyManager getEconomyManager() { return economyManager; }
+    public ShardsManager getShardsManager() { return shardsManager; }
+    public SpawnerManager getSpawnerManager() { return spawnerManager; }
+    public ShopManager getShopManager() { return shopManager; }
+    public SellManager getSellManager() { return sellManager; }
 
     public String msg(String path) {
-        String m = getConfig().getString("messages." + path, "");
-        return ChatColor.translateAlternateColorCodes('&', m);
+        return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + path, ""));
     }
 
     public String sellMsg(String path) {
-        String m = getConfig().getString("sell.messages." + path, "");
-        return ChatColor.translateAlternateColorCodes('&', m);
+        return ChatColor.translateAlternateColorCodes('&', getConfig().getString("sell.messages." + path, ""));
     }
 
-    // ===============================================================
-    // FIX NPE: Sound.valueOf() co the nem NullPointerException tren
-    // Paper 1.20.5+ khi key registry cua sound bi null.
-    // => Dung API String truoc, fallback ve enum Sound, bat Throwable.
-    // ===============================================================
     public void playSellSound(Player player) {
         String rawName = getConfig().getString("sounds.purchase-successful", "");
         if (rawName == null || rawName.isEmpty()) return;
-
         float volume = (float) getConfig().getDouble("sounds.purchase-successful-volume", 0.5);
-
-        // Cach 1: Paper API nhan ten sound dang String (namespace hien dai)
         try {
             player.playSound(player.getLocation(), rawName.toLowerCase(), volume, 1.0f);
             return;
         } catch (Throwable ignored) {
-            // Server khong ho tro -> fallback.
+            // Fall back to the enum API on servers that do not support string sounds.
         }
-
-        // Cach 2: Fallback cho server cu, dung enum Sound
         try {
-            Sound sound = Sound.valueOf(rawName.toUpperCase());
-            player.playSound(player.getLocation(), sound, volume, 1.0f);
+            player.playSound(player.getLocation(), Sound.valueOf(rawName.toUpperCase()), volume, 1.0f);
         } catch (Throwable ignored) {
-            // Sound khong hop le trong ca 2 cach -> bo qua, khong crash
+            // Invalid optional sound names are ignored rather than crashing an event.
         }
     }
 
-    public String colorize(String s) {
-        return ChatColor.translateAlternateColorCodes('&', s);
+    public String colorize(String value) {
+        return ChatColor.translateAlternateColorCodes('&', value);
     }
 }

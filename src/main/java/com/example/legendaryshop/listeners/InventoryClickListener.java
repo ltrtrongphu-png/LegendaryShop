@@ -37,37 +37,30 @@ public class InventoryClickListener implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        Inventory clicked = event.getClickedInventory();
-
-        // Cho phep thao tac tren tui do that cua nguoi choi va khi nem vat pham ra ngoai.
-        if (clicked == null || clicked == player.getInventory()) {
-            return;
-        }
-
         String title = event.getView().getTitle();
+        if (!isShopTitle(title)) return;
+
+        // Cancel bottom-inventory clicks too: otherwise shift-click can move items
+        // into the shop view and interfere with the menu layout or slot mapping.
+        event.setCancelled(true);
+        Inventory top = event.getView().getTopInventory();
+        if (event.getClickedInventory() != top) return;
 
         if (title.equals(mainTitle())) {
-            event.setCancelled(true);
             handleMainShop(event, player);
             return;
         }
-
         for (String category : CATEGORIES) {
             if (title.equals(categoryTitle(category))) {
-                event.setCancelled(true);
                 handleCategoryShop(event, player, category);
                 return;
             }
         }
-
         if (title.equals(shardTitle())) {
-            event.setCancelled(true);
             handleShardShop(event, player);
             return;
         }
-
         if (ChatColor.stripColor(title).startsWith(ChatColor.stripColor(buyPrefix()))) {
-            event.setCancelled(true);
             handleBuyGUI(event, player);
         }
     }
@@ -205,6 +198,8 @@ public class InventoryClickListener implements Listener {
         int currentQty = plugin.getShopManager().getQuantity(player);
         int maxStack = context.getDisplayMaterial().getMaxStackSize();
         if (maxStack <= 0) maxStack = 64;
+        maxStack = Math.max(1, Math.min(maxStack,
+                plugin.getConfig().getInt("security.max-quantity-per-purchase", 64)));
 
         if (slot >= 9 && slot <= 17 && slot != 13 && slot != 12 && slot != 14) {
             int newQty = currentQty;
@@ -240,37 +235,55 @@ public class InventoryClickListener implements Listener {
     }
 
     private void handlePurchase(Player player, PurchaseContext context, int quantity) {
-        double totalPrice = context.getPrice() * quantity;
+        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
         String niceName = context.getDisplayName() != null
                 ? ChatColor.stripColor(GuiUtil.colorize(context.getDisplayName()))
                 : GuiUtil.properCase(context.getItemId());
 
-        if (context.getCurrency() == CurrencyType.MONEY) {
-            EconomyManager eco = plugin.getEconomyManager();
-            if (!eco.isAvailable()) {
-                player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "Vault"));
-                playSound(player, "purchase-unsuccessful");
-                return;
+        if (!Double.isFinite(totalPrice)) {
+            plugin.getLogger().warning("Blocked purchase with invalid price for item " + context.getItemId());
+            player.sendMessage(ChatColor.RED + "This shop item has an invalid price. Contact an administrator.");
+            playSound(player, "purchase-unsuccessful");
+            return;
+        }
+        if (context.isSpawner() && !plugin.getSpawnerManager().isAvailable()) {
+            player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "SmartSpawner"));
+            playSound(player, "purchase-unsuccessful");
+            return;
+        }
+
+        ItemStack deliverable = null;
+        if (!context.isSpawner()) {
+            if (context.getCurrency() == CurrencyType.SHARDS && context.getDisplayName() != null) {
+                deliverable = GuiUtil.item(context.getGiveMaterial(), context.getDisplayName());
+            } else {
+                deliverable = new ItemStack(context.getGiveMaterial());
             }
-            if (!eco.has(player, totalPrice)) {
-                player.sendMessage(plugin.msg("not-enough-money"));
-                playSound(player, "purchase-unsuccessful");
-                return;
-            }
-            if (!hasInventorySpace(player, context.getGiveMaterial(), quantity)) {
+            deliverable.setAmount(quantity);
+            if (!hasInventorySpace(player, deliverable)) {
                 player.sendMessage(plugin.msg("inventory-full"));
                 playSound(player, "purchase-unsuccessful");
                 return;
             }
+        }
 
-            eco.withdraw(player, totalPrice);
-            player.getInventory().addItem(new ItemStack(context.getGiveMaterial(), quantity));
-
-            player.sendMessage(plugin.msg("purchase-success-money")
-                    .replace("%amount%", String.valueOf(quantity))
-                    .replace("%item%", niceName)
-                    .replace("%price%", formatNumber(totalPrice)));
-            playSound(player, "purchase-successful");
+        if (context.getCurrency() == CurrencyType.MONEY) {
+            EconomyManager economy = plugin.getEconomyManager();
+            if (!economy.isAvailable()) {
+                player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "Vault"));
+                playSound(player, "purchase-unsuccessful");
+                return;
+            }
+            if (!economy.has(player, totalPrice)) {
+                player.sendMessage(plugin.msg("not-enough-money"));
+                playSound(player, "purchase-unsuccessful");
+                return;
+            }
+            if (!economy.withdraw(player, totalPrice)) {
+                player.sendMessage(ChatColor.RED + "Payment failed. No item was delivered; please try again.");
+                playSound(player, "purchase-unsuccessful");
+                return;
+            }
         } else {
             ShardsManager shards = plugin.getShardsManager();
             if (!shards.isAvailable()) {
@@ -278,57 +291,71 @@ public class InventoryClickListener implements Listener {
                 playSound(player, "purchase-unsuccessful");
                 return;
             }
-
             boolean checkBalance = plugin.getConfig()
                     .getBoolean("integrations.xshards.check-balance-before-purchase", true);
             if (checkBalance && shards.isBalanceCheckAvailable()) {
                 double balance = shards.getBalance(player);
-                if (balance >= 0 && balance < totalPrice) {
+                if (balance < 0.0) {
+                    player.sendMessage(ChatColor.RED + "Your Shards balance could not be verified. Purchase cancelled.");
+                    playSound(player, "purchase-unsuccessful");
+                    return;
+                }
+                if (balance + 0.000001 < totalPrice) {
                     player.sendMessage(plugin.msg("not-enough-shards")
                             .replace("%price%", formatNumber(totalPrice)));
                     playSound(player, "purchase-unsuccessful");
                     return;
                 }
             }
-
-            if (context.isSpawner()) {
-                shards.withdraw(player, totalPrice);
-                plugin.getSpawnerManager().giveSpawner(player, context.getEntityType(), quantity);
-            } else {
-                if (!hasInventorySpace(player, context.getGiveMaterial(), quantity)) {
-                    player.sendMessage(plugin.msg("inventory-full"));
-                    playSound(player, "purchase-unsuccessful");
-                    return;
-                }
-                shards.withdraw(player, totalPrice);
-                String name = context.getDisplayName() != null ? context.getDisplayName() : niceName;
-                ItemStack item = GuiUtil.item(context.getGiveMaterial(), name);
-                item.setAmount(quantity);
-                player.getInventory().addItem(item);
+            if (!shards.withdraw(player, totalPrice)) {
+                player.sendMessage(ChatColor.RED + "Shards payment could not be verified. No item was delivered.");
+                playSound(player, "purchase-unsuccessful");
+                return;
             }
-
-            player.sendMessage(plugin.msg("purchase-success-shards")
-                    .replace("%amount%", String.valueOf(quantity))
-                    .replace("%item%", niceName)
-                    .replace("%price%", formatNumber(totalPrice)));
-            playSound(player, "purchase-successful");
         }
 
+        if (context.isSpawner()) {
+            if (!plugin.getSpawnerManager().giveSpawner(player, context.getEntityType(), quantity)) {
+                if (context.getCurrency() == CurrencyType.SHARDS
+                        && !plugin.getShardsManager().give(player, totalPrice)) {
+                    plugin.getLogger().severe("Could not refund " + player.getName()
+                            + " after SmartSpawner delivery failed.");
+                }
+                player.sendMessage(ChatColor.RED + "Spawner delivery failed. The administrator has been notified.");
+                playSound(player, "purchase-unsuccessful");
+                return;
+            }
+        } else {
+            java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(deliverable);
+            for (ItemStack leftover : leftovers.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                player.sendMessage(ChatColor.YELLOW
+                        + "Remaining items were dropped nearby because inventory space changed during delivery.");
+            }
+        }
+
+        String messagePath = context.getCurrency() == CurrencyType.MONEY
+                ? "purchase-success-money" : "purchase-success-shards";
+        player.sendMessage(plugin.msg(messagePath)
+                .replace("%amount%", String.valueOf(quantity))
+                .replace("%item%", niceName)
+                .replace("%price%", formatNumber(totalPrice)));
+        playSound(player, "purchase-successful");
         new BuyGUI(plugin).updateQuantity(player, quantity);
     }
 
     // ---------------------------------------------------------------
     // HELPERS
     // ---------------------------------------------------------------
-    private boolean hasInventorySpace(Player player, Material material, int amount) {
-        int maxStack = material.getMaxStackSize();
+    private boolean hasInventorySpace(Player player, ItemStack requested) {
+        int maxStack = requested.getType().getMaxStackSize();
         if (maxStack <= 0) maxStack = 64;
-        int remaining = amount;
-        for (ItemStack item : player.getInventory().getStorageContents()) {
-            if (item == null || item.getType() == Material.AIR) {
+        int remaining = requested.getAmount();
+        for (ItemStack existing : player.getInventory().getStorageContents()) {
+            if (existing == null || existing.getType() == Material.AIR) {
                 remaining -= maxStack;
-            } else if (item.getType() == material) {
-                remaining -= (maxStack - item.getAmount());
+            } else if (existing.isSimilar(requested)) {
+                remaining -= Math.max(0, maxStack - existing.getAmount());
             }
             if (remaining <= 0) return true;
         }

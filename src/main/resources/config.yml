@@ -879,3 +879,12 @@ sell:
     YELLOW_STAINED_GLASS_PANE: 0.5
     YELLOW_TERRACOTTA: 1.0
     YELLOW_WOOL: 1.0
+
+# Premium hardening options (optional integrations remain backwards compatible).
+security:
+  # Maximum quantity selectable in one purchase GUI transaction.
+  max-quantity-per-purchase: 64
+
+  # Shards purchases fail closed if the balance cannot be read or a withdrawal
+  # cannot be verified. Enable only if your XShards setup cannot expose a balance.
+  allow-unverified-shard-withdrawal: false

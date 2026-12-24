@@ -7,8 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public class ShopManager {
-
+public final class ShopManager {
     private final Map<UUID, Integer> quantities = new HashMap<>();
     private final Map<UUID, PurchaseContext> purchaseContexts = new HashMap<>();
 
@@ -17,7 +16,7 @@ public class ShopManager {
     }
 
     public void setQuantity(Player player, int quantity) {
-        quantities.put(player.getUniqueId(), quantity);
+        quantities.put(player.getUniqueId(), Math.max(1, quantity));
     }
 
     public void setPurchaseContext(Player player, PurchaseContext context) {
@@ -29,7 +28,13 @@ public class ShopManager {
     }
 
     public void clear(Player player) {
-        quantities.remove(player.getUniqueId());
-        purchaseContexts.remove(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        quantities.remove(id);
+        purchaseContexts.remove(id);
+    }
+
+    public void clearAll() {
+        quantities.clear();
+        purchaseContexts.clear();
     }
 }
