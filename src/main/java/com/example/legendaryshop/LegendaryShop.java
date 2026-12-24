@@ -44,6 +44,17 @@ public final class LegendaryShop extends JavaPlugin {
         protectionManager = new ActionProtectionManager(this);
         auditManager = new TransactionAuditManager(this);
         editionFeatures = loadEditionFeatures();
+        if (editionFeatures == null) {
+            getLogger().severe("The selected edition module could not be loaded. LegendaryShop will be disabled.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        if (editionFeatures.isPremiumEdition() && !editionFeatures.isLicenseActive()) {
+            getLogger().severe("Premium license validation failed: " + editionFeatures.getLicenseStatus());
+            getLogger().severe("Premium is disabled. Configure a valid signed token before deployment.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
 
         economyManager = new EconomyManager(this);
         shardsManager = new ShardsManager(this);
@@ -124,7 +135,13 @@ public final class LegendaryShop extends JavaPlugin {
         if (economyManager != null) economyManager.reload();
         if (shardsManager != null) shardsManager.reload();
         if (sellManager != null) sellManager.load();
-        editionFeatures = loadEditionFeatures();
+        EditionFeatures refreshed = loadEditionFeatures();
+        if (refreshed == null || (refreshed.isPremiumEdition() && !refreshed.isLicenseActive())) {
+            getLogger().severe("The active Premium license is no longer valid. Disabling LegendaryShop.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        editionFeatures = refreshed;
         validateIntegrationConfig();
     }
 
