@@ -27,6 +27,10 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.GOLD + "LegendaryShop commands:");
             sender.sendMessage(ChatColor.YELLOW + "/lsadmin reload " + ChatColor.GRAY + "- reload configuration and providers");
             sender.sendMessage(ChatColor.YELLOW + "/lsadmin status " + ChatColor.GRAY + "- integration diagnostics");
+            if (plugin.getEditionFeatures().isPremiumEdition()) {
+                sender.sendMessage(ChatColor.YELLOW + "/lsadmin analytics " + ChatColor.GRAY + "- shop metrics");
+                sender.sendMessage(ChatColor.YELLOW + "/lsadmin license " + ChatColor.GRAY + "- Premium license status");
+            }
             return true;
         }
         if (args[0].equalsIgnoreCase("reload")) {
@@ -40,8 +44,19 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             sendStatus(sender, "XShards", plugin.getShardsManager().isAvailable());
             sendStatus(sender, "PlaceholderAPI balance check", plugin.getShardsManager().isBalanceCheckAvailable());
             sendStatus(sender, "SmartSpawner", plugin.getSpawnerManager().isAvailable());
+            sendStatus(sender, "Transaction audit", plugin.getConfig().getBoolean("security.audit-log-enabled", true));
             sender.sendMessage(ChatColor.GRAY + "Sellable materials loaded: "
                     + plugin.getSellManager().getConfiguredMaterialCount());
+            sender.sendMessage(ChatColor.GRAY + "Edition: "
+                    + (plugin.getEditionFeatures().isPremiumEdition() ? "Premium" : "Standard"));
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("analytics")) {
+            plugin.getEditionFeatures().sendAnalytics(sender);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("license")) {
+            plugin.getEditionFeatures().sendLicenseStatus(sender);
             return true;
         }
         sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /lsadmin help.");
@@ -52,9 +67,10 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("legendaryshop.admin") || args.length != 1) return List.of();
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("help", "reload", "status").stream()
-                .filter(value -> value.startsWith(prefix))
-                .toList();
+        List<String> commands = plugin.getEditionFeatures().isPremiumEdition()
+                ? List.of("help", "reload", "status", "analytics", "license")
+                : List.of("help", "reload", "status");
+        return commands.stream().filter(value -> value.startsWith(prefix)).toList();
     }
 
     private void sendStatus(CommandSender sender, String name, boolean available) {

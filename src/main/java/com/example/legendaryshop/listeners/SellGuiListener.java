@@ -76,6 +76,7 @@ public final class SellGuiListener implements Listener {
 
         double total = 0.0;
         int sellableStacks = 0;
+        int totalItems = 0;
         for (int slot = 0; slot < lastRowStart; slot++) {
             ItemStack item = top.getItem(slot);
             if (item == null || item.getType() == Material.AIR
@@ -86,12 +87,14 @@ public final class SellGuiListener implements Listener {
                 return;
             }
             sellableStacks++;
+            totalItems += item.getAmount();
         }
 
         if (sellableStacks == 0 || total <= 0.0) {
             player.sendMessage(plugin.sellMsg("nothing-to-sell"));
             return;
         }
+        if (!plugin.getProtectionManager().tryAcquire(player, "sell-gui")) return;
         if (!economy.deposit(player, total)) {
             player.sendMessage(ChatColor.RED
                     + "Payment failed. Your items are still in the sell menu.");
@@ -108,6 +111,8 @@ public final class SellGuiListener implements Listener {
             }
         }
 
+        plugin.getEditionFeatures().recordSale(player, "sell-gui", totalItems, total);
+        plugin.getAuditManager().record("SELL_GUI", player, "sell-gui", totalItems, "MONEY", total);
         player.sendMessage(plugin.sellMsg("gui-sold").replace("%price%", formatNumber(total)));
         plugin.playSellSound(player);
         player.closeInventory();

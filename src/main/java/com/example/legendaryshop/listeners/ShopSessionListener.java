@@ -15,5 +15,6 @@ public final class ShopSessionListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         plugin.getShopManager().clear(event.getPlayer());
+        plugin.getProtectionManager().clear(event.getPlayer().getUniqueId());
     }
 }

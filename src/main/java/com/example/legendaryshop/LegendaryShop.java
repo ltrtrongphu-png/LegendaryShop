@@ -5,6 +5,7 @@ import com.example.legendaryshop.commands.SellCommand;
 import com.example.legendaryshop.commands.SellGuiCommand;
 import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
+import com.example.legendaryshop.edition.EditionFeatures;
 import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
@@ -14,9 +15,14 @@ import com.example.legendaryshop.managers.SellManager;
 import com.example.legendaryshop.managers.ShardsManager;
 import com.example.legendaryshop.managers.ShopManager;
 import com.example.legendaryshop.managers.SpawnerManager;
+import com.example.legendaryshop.security.ActionProtectionManager;
+import com.example.legendaryshop.security.TransactionAuditManager;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.InputStream;
+import java.util.Properties;
 
 public final class LegendaryShop extends JavaPlugin {
     private static LegendaryShop instance;
@@ -26,11 +32,18 @@ public final class LegendaryShop extends JavaPlugin {
     private SpawnerManager spawnerManager;
     private ShopManager shopManager;
     private SellManager sellManager;
+    private ActionProtectionManager protectionManager;
+    private TransactionAuditManager auditManager;
+    private EditionFeatures editionFeatures;
 
     @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
+
+        protectionManager = new ActionProtectionManager(this);
+        auditManager = new TransactionAuditManager(this);
+        editionFeatures = loadEditionFeatures();
 
         economyManager = new EconomyManager(this);
         shardsManager = new ShardsManager(this);
@@ -50,7 +63,8 @@ public final class LegendaryShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
         getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 
-        getLogger().info("LegendaryShop " + getDescription().getVersion() + " enabled.");
+        getLogger().info("LegendaryShop " + getDescription().getVersion()
+                + " (" + (editionFeatures.isPremiumEdition() ? "Premium" : "Standard") + ") enabled.");
         if (!economyManager.isAvailable()) {
             getLogger().warning("Vault/economy provider unavailable; money purchases and selling are disabled.");
         }
@@ -65,6 +79,27 @@ public final class LegendaryShop extends JavaPlugin {
             getLogger().warning("SmartSpawner is not enabled; spawner delivery is unavailable.");
         }
         validateIntegrationConfig();
+    }
+
+    private EditionFeatures loadEditionFeatures() {
+        Properties properties = new Properties();
+        try (InputStream input = getResource("edition.properties")) {
+            if (input != null) properties.load(input);
+        } catch (Exception exception) {
+            getLogger().warning("Could not read edition metadata: " + exception.getMessage());
+        }
+
+        String edition = properties.getProperty("edition", "STANDARD").trim();
+        if ("PREMIUM".equalsIgnoreCase(edition)) {
+            try {
+                Class<?> type = Class.forName("com.example.legendaryshop.premium.PremiumEditionFeatures");
+                return (EditionFeatures) type.getConstructor(LegendaryShop.class).newInstance(this);
+            } catch (ReflectiveOperationException exception) {
+                getLogger().severe("Premium feature module is missing or cannot be loaded: " + exception.getMessage());
+                getServer().getPluginManager().disablePlugin(this);
+            }
+        }
+        return new EditionFeatures(this);
     }
 
     private void validateIntegrationConfig() {
@@ -95,6 +130,8 @@ public final class LegendaryShop extends JavaPlugin {
     @Override
     public void onDisable() {
         if (shopManager != null) shopManager.clearAll();
+        if (protectionManager != null) protectionManager.clearAll();
+        if (auditManager != null) auditManager.shutdown();
         instance = null;
         getLogger().info("LegendaryShop has been disabled.");
     }
@@ -105,6 +142,9 @@ public final class LegendaryShop extends JavaPlugin {
     public SpawnerManager getSpawnerManager() { return spawnerManager; }
     public ShopManager getShopManager() { return shopManager; }
     public SellManager getSellManager() { return sellManager; }
+    public ActionProtectionManager getProtectionManager() { return protectionManager; }
+    public TransactionAuditManager getAuditManager() { return auditManager; }
+    public EditionFeatures getEditionFeatures() { return editionFeatures; }
 
     public String msg(String path) {
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + path, ""));

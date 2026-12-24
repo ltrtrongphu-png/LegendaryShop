@@ -1,20 +1,20 @@
-name: LegendaryShop
-version: '2.1.0'
+name: \${plugin.display.name}
+version: '\${project.version}'
 main: com.example.legendaryshop.LegendaryShop
 api-version: '1.21'
-author: LegendaryShop Contributors
+author: LegendaryShop Project
 description: Configurable Minecraft GUI shop, selling and currency integrations.
 
 softdepend: [Vault, PlaceholderAPI, XShards, SmartSpawner]
 
 commands:
   shop:
-    description: Open the main LegendaryShop menu.
+    description: Open the main shop.
     usage: /<command>
     aliases: [legendaryshop, lshop]
   legendaryshopadmin:
     description: Manage LegendaryShop.
-    usage: /legendaryshopadmin <reload|status|help>
+    usage: /legendaryshopadmin <reload|status|analytics|license|help>
     aliases: [lsadmin]
   sell:
     description: Sell the item in your main hand.
@@ -23,7 +23,7 @@ commands:
     description: Sell all configured items in storage.
     usage: /<command>
   sellgui:
-    description: Open the drag-and-drop selling menu.
+    description: Open the drag-and-drop sell menu.
     usage: /<command>
 
 permissions:

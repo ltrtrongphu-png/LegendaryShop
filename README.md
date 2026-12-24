@@ -1,101 +1,114 @@
-# LegendaryShop
+# LegendaryShop — Dual Edition
 
-**LegendaryShop 2.1.0** is a configurable GUI shop and selling plugin for Minecraft Java servers.
+LegendaryShop is distributed as two separate Minecraft plugin builds from one maintained source tree.
 
-## Supported server software
+| Build | Plugin name | Version | Maven command | Output |
+|---|---|---|---|---|
+| Standard | LegendaryShop | 1.0.0 | \`mvn -B clean verify -Pstandard\` | \`target/LegendaryShop-1.0.0.jar\` |
+| Premium | LegendaryShop Premium | Pre1.0.0 | \`mvn -B clean verify -Ppremium\` | \`target/LegendaryShop-Pre1.0.0-protected.jar\` |
 
+## Shared foundation
+
+Both editions include the full shop core: category menus, pagination, quantity selection, money and Shards purchasing, SmartSpawner delivery, /sell, /sellall, /sellgui, Vault response checks, XShards fail-closed verification, configuration validation, and compatibility with Bukkit/Spigot API 1.21.x.
+
+Both editions also include the same protection layer:
+- Purchase and selling action cooldowns with a rolling per-player rate limit.
+- Session cleanup when a player disconnects.
+- Asynchronous CSV audit log for successful purchases and selling transactions.
+- Safe transaction ordering: money is only credited/debited after the economy provider confirms success; item mutation follows successful payment.
+
+Audit records are written to \`plugins/LegendaryShop/logs/transactions.csv\`. Keep this file with your server backups; it may contain player identifiers and transaction details.
+
+## Standard edition
+
+Standard is the full core product for servers that need a strong configurable shop without Premium administration modules. It retains the previous core integrations and purchase/selling features. Premium implementation classes are excluded from the Standard JAR at packaging time.
+
+## Premium edition
+
+Premium includes everything in Standard, plus:
+- Permission-based discounts, with the best matching discount applied and a hard 75% maximum.
+- Independent daily spending limits for Vault money and Shards.
+- Configurable maximum quantity per item for each purchase.
+- Persistent analytics for successful purchases, gross currency volume, sale count, payouts and the five most purchased item keys.
+- Signed Ed25519 license verification and Premium license diagnostics.
+- Premium bytecode obfuscation in the protected distribution artifact.
+
+Premium commands:
+- \`/lsadmin analytics\`
+- \`/lsadmin license\`
+
+Premium configuration:
+\`\`\`yaml
+premium:
+  purchase:
+    max-quantity-per-item: 0
+    daily-money-limit: 0
+    daily-shards-limit: 0
+  discounts:
+    legendaryshop.discount.vip: 5
+    legendaryshop.discount.elite: 10
+
+license:
+  required: false
+  public-key: ""
+  token: ""
+\`\`\`
+
+A value of \`0\` disables the corresponding purchase cap. Permission discount values are percentages and are clamped to 75%.
+
+### Configure signed licenses before customer distribution
+
+The Premium license verifier uses Ed25519 signatures and performs verification offline. No external activation service or network call is made.
+
+1. Compile the offline helper with Java 21: \`javac tools/license/LicenseTool.java\`.
+2. Generate a key pair: \`java -cp tools/license LicenseTool keygen legendaryshop-private.pem legendaryshop-public.pem\`.
+3. Keep \`legendaryshop-private.pem\` offline, encrypted and outside Git. Never upload or commit it.
+4. Copy the contents of \`legendaryshop-public.pem\` into \`license.public-key\`.
+5. Issue a token: \`java -cp tools/license LicenseTool sign legendaryshop-private.pem "Customer Name" 2027-12-31 license.token\`. Use \`NEVER\` instead of a date only when issuing a perpetual license.
+6. Copy the token string into \`license.token\`, set \`license.required: true\`, and rebuild the Premium artifact.
+
+When \`license.required: false\`, Premium runs in developer mode so the project owner can test the features before configuring a production signing key. This is not a protected customer distribution mode. The token currently validates product, licensee and expiry; it is not tied to a single machine or server instance.
+
+## Obfuscation and intellectual property
+
+The Premium CI build uses ProGuard bytecode obfuscation and removes most useful debug metadata. The public plugin entry point, Bukkit event methods and resources are retained so the server can load the plugin correctly.
+
+Obfuscation is a deterrent, not an absolute anti-decompilation guarantee. Java bytecode can still be inspected by a determined analyst. Copyright and licensing terms provide the legal protection; technical hardening only raises the effort required to copy or modify the compiled artifact. Do not publish the private signing key.
+
+This repository is proprietary. Copyright © 2026 LegendaryShop Project. All rights reserved. No permission is granted to copy, modify, redistribute, sublicense or commercially exploit the source or compiled artifacts without prior written permission. Git hosting access is not a license to reuse the code.
+
+## Server compatibility
+
+- Java 21
 - Paper 1.21.x
 - Spigot 1.21.x
 - Purpur 1.21.x
 - Pufferfish 1.21.x
-- Other server distributions that remain compatible with the Bukkit/Spigot 1.21 API
+- Other Bukkit/Spigot-compatible 1.21.x distributions
 
-The source is compiled against the Spigot API baseline instead of Paper-only methods. CI compiles and tests against API snapshots for 1.21, 1.21.1, 1.21.4 and 1.21.11.
-
-**Java:** 21
-
-Folia is not currently declared as supported. Its region-threaded execution model needs a separate compatibility implementation and runtime testing.
-
-## Features
-
-- Category-based shop menus with configurable items, prices, icons and display names.
-- Multi-page category and Shards menus for large catalogs.
-- Purchase confirmation with quantity controls and a configurable per-purchase cap.
-- Vault purchases with transaction-response validation.
-- XShards payments with optional PlaceholderAPI balance verification and fail-closed defaults.
-- SmartSpawner command integration.
-- /sell, /sellall and drag-and-drop /sellgui.
-- Configurable sell prices, messages, GUI titles and sounds.
-- /lsadmin reload, /lsadmin status and /lsadmin help.
-- Input validation, player-session cleanup and automated tests.
+Folia is not declared as supported. Its region-threaded execution model needs a separate implementation and runtime verification.
 
 ## Optional integrations
 
 | Plugin | Purpose |
 |---|---|
-| Vault + an economy provider | Money purchases and selling |
-| XShards | Shards purchases |
-| PlaceholderAPI | Read and verify the player's Shards balance |
-| SmartSpawner | Deliver configured spawners |
+| Vault + economy provider | Money transactions and selling |
+| XShards | Shards payments |
+| PlaceholderAPI | Verify Shards balance |
+| SmartSpawner | Spawner delivery |
 
-LegendaryShop can start without optional integrations. A feature that requires a missing integration is disabled safely.
+The plugin can start without optional integrations. Related shop functions stay unavailable until the dependency is installed.
 
-## Installation
+## Verification
 
-1. Use Java 21 and a Paper, Spigot, Purpur or Pufferfish 1.21.x server.
-2. Place LegendaryShop.jar in the server's plugins folder.
-3. Install the optional dependencies required by your configured shop sections.
-4. Start the server once to generate plugins/LegendaryShop/config.yml.
-5. Configure prices, categories, messages, sounds and integration commands.
-6. Restart the server or use /lsadmin reload.
+GitHub Actions builds and tests both editions against Spigot API snapshots 1.21, 1.21.1, 1.21.4 and 1.21.11 with Java 21. The Premium job also creates an obfuscated protected JAR and checks that the required plugin resources remain in it.
 
-## Commands
-
-| Command | Description | Permission |
-|---|---|---|
-| /shop | Open the main shop | legendaryshop.use |
-| /sell | Sell the item in your main hand | legendaryshop.sell |
-| /sellall | Sell all configured materials in storage | legendaryshop.sell |
-| /sellgui | Open the drag-and-drop sell menu | legendaryshop.sell |
-| /lsadmin reload | Reload config and integrations | legendaryshop.admin |
-| /lsadmin status | Display integration status | legendaryshop.admin |
-| /lsadmin help | Show administration help | legendaryshop.admin |
-
-## Security settings
-
-The existing config is retained. These settings are available under the security section:
-
-```yaml
-security:
-  max-quantity-per-purchase: 64
-  allow-unverified-shard-withdrawal: false
-```
-
-By default, Shards purchases are blocked when the balance cannot be read or the reduction cannot be verified. Only enable unverified withdrawals when the configured XShards command is known to enforce the charge correctly.
-
-## Build and verification
-
-Build with Java 21:
-
-```bash
-mvn -B clean verify
-```
-
-To compile against a specific Spigot API snapshot:
-
-```bash
-mvn -B clean verify -Dminecraft.api.version=1.21.4
-```
-
-The GitHub Actions workflow runs clean verify against four 1.21 API baselines. This is source/API compatibility verification; a separate smoke test on each actual server distribution is still required before production deployment.
+CI compilation and unit tests do not replace a live runtime smoke test on each server distribution. Before production release, test both JARs on a staging server with the exact Vault economy, XShards and SmartSpawner versions in use.
 
 ## Upgrade notes
 
-- Existing categories, item prices, sell prices, GUI titles, messages, sounds and integration commands are preserved.
-- Legacy integrations.xshards.take-command remains accepted as a fallback; prefer integrations.xshards.remove-command.
-- Invalid or non-positive prices are ignored and logged.
-- Large shop catalogs now use pagination rather than overflowing inventory slots.
-
-## License
-
-No license has been declared for this repository. Add a license before redistributing the project under an open-source license.
+- Existing category catalogs, item prices, sell prices, GUI titles, sounds and integration commands are retained.
+- Legacy \`integrations.xshards.take-command\` remains accepted as a fallback.
+- Standard JAR does not contain the Premium-only package.
+- Premium analytics are stored in \`plugins/LegendaryShop/premium-data.yml\`.
+- Both editions write transaction audit CSV records when enabled.

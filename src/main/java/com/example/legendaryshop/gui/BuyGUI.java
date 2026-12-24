@@ -62,7 +62,8 @@ public class BuyGUI {
         inv.setItem(10, GuiUtil.item(Material.RED_DYE, "&c-10", "&7Giam 10"));
         inv.setItem(11, GuiUtil.item(Material.RED_DYE, "&c-1", "&7Giam 1"));
 
-        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
+        double unitPrice = plugin.getEditionFeatures().getUnitPrice(player, context);
+        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(unitPrice, quantity);
         String currencyLabel = Double.isFinite(totalPrice)
                 ? (context.getCurrency() == CurrencyType.MONEY
                     ? ("$" + formatNumber(totalPrice))

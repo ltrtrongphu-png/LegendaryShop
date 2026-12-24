@@ -65,12 +65,15 @@ public final class SellAllCommand implements CommandExecutor {
             player.sendMessage(plugin.sellMsg("nothing-to-sell"));
             return true;
         }
+        if (!plugin.getProtectionManager().tryAcquire(player, "sell-all")) return true;
         if (!economy.deposit(player, total)) {
             player.sendMessage(ChatColor.RED + "Payment failed. Your items were not removed.");
             return true;
         }
 
         inventory.setStorageContents(updatedContents);
+        plugin.getEditionFeatures().recordSale(player, "sell-all", stacksSold, total);
+        plugin.getAuditManager().record("SELL_ALL", player, "sell-all", stacksSold, "MONEY", total);
         player.sendMessage(plugin.sellMsg("sold-all")
                 .replace("%count%", String.valueOf(stacksSold))
                 .replace("%price%", formatNumber(total)));

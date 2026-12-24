@@ -58,12 +58,15 @@ public final class SellCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "This item has an invalid sell price. Contact an administrator.");
             return true;
         }
+        if (!plugin.getProtectionManager().tryAcquire(player, "sell")) return true;
         if (!economy.deposit(player, total)) {
             player.sendMessage(ChatColor.RED + "Payment failed. Your items were not removed.");
             return true;
         }
 
         player.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
+        plugin.getEditionFeatures().recordSale(player, material.name(), amount, total);
+        plugin.getAuditManager().record("SELL_HAND", player, material.name(), amount, "MONEY", total);
         player.sendMessage(plugin.sellMsg("sold-hand")
                 .replace("%amount%", String.valueOf(amount))
                 .replace("%item%", GuiUtil.properCase(material.name()))

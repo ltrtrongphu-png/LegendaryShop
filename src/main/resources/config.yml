@@ -888,3 +888,29 @@ security:
   # Shards purchases fail closed if the balance cannot be read or a withdrawal
   # cannot be verified. Enable only if your XShards setup cannot expose a balance.
   allow-unverified-shard-withdrawal: false
+
+  # Shared protection for Standard and Premium editions.
+  rate-limit-enabled: true
+  action-cooldown-ms: 500
+  max-actions-per-minute: 30
+  audit-log-enabled: true
+
+# Premium-only policy controls. Standard ignores this section.
+premium:
+  purchase:
+    # 0 disables the individual limit; this value is in item units.
+    max-quantity-per-item: 0
+    # 0 disables the daily cap. Money and Shards are counted separately.
+    daily-money-limit: 0
+    daily-shards-limit: 0
+  # Permission node -> percentage discount. Best matching discount is applied, capped at 75%.
+  discounts:
+    legendaryshop.discount.vip: 5
+    legendaryshop.discount.elite: 10
+
+# Premium license settings. Generate an Ed25519 key pair with tools/license/LicenseTool.java.
+# Keep the private key outside the repository. Add the public key and signed token before distribution.
+license:
+  required: false
+  public-key: ""
+  token: ""
