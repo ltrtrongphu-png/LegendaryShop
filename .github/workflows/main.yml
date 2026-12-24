@@ -2,7 +2,7 @@ name: LegendaryShop CI
 
 on:
   push:
-    branches: [ "main", "release/**", "premium/**" ]
+    branches: [ "main", "release/**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:

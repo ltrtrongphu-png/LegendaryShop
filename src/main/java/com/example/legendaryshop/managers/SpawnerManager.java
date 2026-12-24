@@ -5,6 +5,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
+import java.util.Locale;
+
 public final class SpawnerManager {
     private final LegendaryShop plugin;
 
@@ -29,7 +31,7 @@ public final class SpawnerManager {
             return false;
         }
         String command = template.replace("%player%", player.getName())
-                .replace("%entitytype%", entityType.name().toLowerCase())
+                .replace("%entitytype%", entityType.name().toLowerCase(Locale.ROOT))
                 .replace("%amount%", Integer.toString(amount));
         return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
     }

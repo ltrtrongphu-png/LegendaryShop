@@ -880,7 +880,7 @@ sell:
     YELLOW_TERRACOTTA: 1.0
     YELLOW_WOOL: 1.0
 
-# Premium hardening options (optional integrations remain backwards compatible).
+# Safety and transaction settings (optional integrations remain backwards compatible).
 security:
   # Maximum quantity selectable in one purchase GUI transaction.
   max-quantity-per-purchase: 64

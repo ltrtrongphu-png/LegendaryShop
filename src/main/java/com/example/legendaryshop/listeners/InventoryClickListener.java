@@ -407,9 +407,9 @@ public class InventoryClickListener implements Listener {
 
     private String formatNumber(double value) {
         if (value == Math.floor(value)) {
-            return String.format("%,d", (long) value);
+            return String.format(Locale.ROOT, "%,d", (long) value);
         }
-        return String.format("%,.2f", value);
+        return String.format(Locale.ROOT, "%,.2f", value);
     }
 
     private String mainTitle() {

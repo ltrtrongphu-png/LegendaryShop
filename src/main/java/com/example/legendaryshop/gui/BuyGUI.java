@@ -9,6 +9,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Locale;
+
 public class BuyGUI {
 
     private final LegendaryShop plugin;
@@ -89,8 +91,8 @@ public class BuyGUI {
 
     private String formatNumber(double value) {
         if (value == Math.floor(value)) {
-            return String.format("%,d", (long) value);
+            return String.format(Locale.ROOT, "%,d", (long) value);
         }
-        return String.format("%,.2f", value);
+        return String.format(Locale.ROOT, "%,.2f", value);
     }
 }

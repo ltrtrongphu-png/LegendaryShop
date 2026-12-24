@@ -11,6 +11,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Locale;
+
 public final class SellCommand implements CommandExecutor {
     private final LegendaryShop plugin;
 
@@ -72,7 +74,7 @@ public final class SellCommand implements CommandExecutor {
 
     private String formatNumber(double value) {
         return value == Math.floor(value)
-                ? String.format("%,d", (long) value)
-                : String.format("%,.2f", value);
+                ? String.format(Locale.ROOT, "%,d", (long) value)
+                : String.format(Locale.ROOT, "%,.2f", value);
     }
 }

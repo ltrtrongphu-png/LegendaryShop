@@ -14,6 +14,8 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Locale;
+
 public final class SellGuiListener implements Listener {
     private final LegendaryShop plugin;
 
@@ -134,7 +136,7 @@ public final class SellGuiListener implements Listener {
 
     private String formatNumber(double value) {
         return value == Math.floor(value)
-                ? String.format("%,d", (long) value)
-                : String.format("%,.2f", value);
+                ? String.format(Locale.ROOT, "%,d", (long) value)
+                : String.format(Locale.ROOT, "%,.2f", value);
     }
 }
