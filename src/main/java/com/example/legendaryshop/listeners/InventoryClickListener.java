@@ -10,9 +10,9 @@ import com.example.legendaryshop.managers.EconomyManager;
 import com.example.legendaryshop.managers.ShardsManager;
 import com.example.legendaryshop.model.CurrencyType;
 import com.example.legendaryshop.model.PurchaseContext;
+import com.example.legendaryshop.util.ShopPagination;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -24,6 +24,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
+import java.util.Locale;
 
 public class InventoryClickListener implements Listener {
 
@@ -115,32 +116,53 @@ public class InventoryClickListener implements Listener {
     // CATEGORY SHOP (money)
     // ---------------------------------------------------------------
     private void handleCategoryShop(InventoryClickEvent event, Player player, String category) {
-        playSound(player, "click");
         int slot = event.getSlot();
-        int size = event.getInventory().getSize();
-        int backSlot = CategoryShopGUI.backButtonSlot(size);
+        List<String> itemIds = CategoryShopGUI.getItemIds(plugin, category);
+        int pageCount = ShopPagination.pageCount(itemIds.size());
+        int page = ShopPagination.clampPage(
+                plugin.getShopManager().getCategoryPage(player, category), itemIds.size());
 
-        if (slot == backSlot) {
+        if (slot == CategoryShopGUI.backButtonSlot(event.getInventory().getSize())) {
+            playSound(player, "click");
             new MainShopGUI(plugin).open(player);
             return;
         }
+        if (pageCount > 1 && slot == ShopPagination.PREVIOUS_SLOT) {
+            playSound(player, "click");
+            plugin.getShopManager().setCategoryPage(player, category, Math.max(0, page - 1));
+            new CategoryShopGUI(plugin).open(player, category);
+            return;
+        }
+        if (pageCount > 1 && slot == ShopPagination.NEXT_SLOT) {
+            playSound(player, "click");
+            plugin.getShopManager().setCategoryPage(player, category, Math.min(pageCount - 1, page + 1));
+            new CategoryShopGUI(plugin).open(player, category);
+            return;
+        }
 
-        List<String> itemIds = CategoryShopGUI.getItemIds(plugin, category);
-        int index = slot - 9;
-        if (index < 0 || index >= itemIds.size()) return;
-        String itemId = itemIds.get(index);
+        int visible = ShopPagination.visibleCount(itemIds.size(), page);
+        int localIndex = slot - 9;
+        if (localIndex < 0 || localIndex >= visible) return;
+        String itemId = itemIds.get(ShopPagination.startIndex(page) + localIndex);
 
         ConfigurationSection section = plugin.getConfig()
                 .getConfigurationSection("categories." + category + ".items." + itemId);
         if (section == null) return;
 
         Material material = Material.matchMaterial(section.getString("material", "STONE"));
-        if (material == null) material = Material.STONE;
-        double price = section.getDouble("price");
+        if (material == null || material.isAir()) {
+            player.sendMessage(ChatColor.RED + "This shop entry has an invalid material configuration.");
+            return;
+        }
+        double price = section.getDouble("price", Double.NaN);
+        if (!com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) {
+            player.sendMessage(ChatColor.RED + "This shop entry has an invalid price. Please contact an administrator.");
+            return;
+        }
         int defaultQty = section.getInt("default-quantity", 1);
-
         PurchaseContext context = new PurchaseContext(category, itemId, material, null, price,
                 CurrencyType.MONEY, false, null, material);
+        playSound(player, "click");
         new BuyGUI(plugin).open(player, context, defaultQty);
     }
 
@@ -148,23 +170,34 @@ public class InventoryClickListener implements Listener {
     // SHARD SHOP
     // ---------------------------------------------------------------
     private void handleShardShop(InventoryClickEvent event, Player player) {
-        playSound(player, "click");
         int slot = event.getSlot();
-        int size = event.getInventory().getSize();
-        int backSlot = size - 5;
+        List<String> spawnerIds = ShardShopGUI.getSpawnerIds(plugin);
+        int pageCount = ShopPagination.pageCount(spawnerIds.size());
+        int page = ShopPagination.clampPage(plugin.getShopManager().getShardPage(player), spawnerIds.size());
 
-        if (slot == backSlot) {
+        if (slot == event.getInventory().getSize() - 5) {
+            playSound(player, "click");
             new MainShopGUI(plugin).open(player);
             return;
         }
-
-        List<String> spawnerIds = ShardShopGUI.getSpawnerIds(plugin);
-        int spawnerStart = 9;
-
-        int spawnerIndex = slot - spawnerStart;
-        if (spawnerIndex >= 0 && spawnerIndex < spawnerIds.size()) {
-            openSpawnerBuyGui(player, spawnerIds.get(spawnerIndex));
+        if (pageCount > 1 && slot == ShopPagination.PREVIOUS_SLOT) {
+            playSound(player, "click");
+            plugin.getShopManager().setShardPage(player, Math.max(0, page - 1));
+            new ShardShopGUI(plugin).open(player);
+            return;
         }
+        if (pageCount > 1 && slot == ShopPagination.NEXT_SLOT) {
+            playSound(player, "click");
+            plugin.getShopManager().setShardPage(player, Math.min(pageCount - 1, page + 1));
+            new ShardShopGUI(plugin).open(player);
+            return;
+        }
+
+        int localIndex = slot - 9;
+        int visible = ShopPagination.visibleCount(spawnerIds.size(), page);
+        if (localIndex < 0 || localIndex >= visible) return;
+        playSound(player, "click");
+        openSpawnerBuyGui(player, spawnerIds.get(ShopPagination.startIndex(page) + localIndex));
     }
 
     private void openSpawnerBuyGui(Player player, String spawnerId) {
@@ -174,12 +207,16 @@ public class InventoryClickListener implements Listener {
         String entityTypeName = section.getString("entity-type", "PIG");
         EntityType entityType;
         try {
-            entityType = EntityType.valueOf(entityTypeName.toUpperCase());
+            entityType = EntityType.valueOf(entityTypeName.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            player.sendMessage(ChatColor.RED + "Loai mob khong hop le trong config: " + entityTypeName);
+            player.sendMessage(ChatColor.RED + "Invalid entity type in shop config: " + entityTypeName);
             return;
         }
-        double price = section.getDouble("price");
+        double price = section.getDouble("price", Double.NaN);
+        if (!com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) {
+            player.sendMessage(ChatColor.RED + "This spawner has an invalid price. Please contact an administrator.");
+            return;
+        }
         String displayName = "&b" + GuiUtil.properCase(entityTypeName) + " Spawner";
 
         PurchaseContext context = new PurchaseContext("shard", spawnerId, Material.SPAWNER, displayName, price,
@@ -362,33 +399,10 @@ public class InventoryClickListener implements Listener {
         return false;
     }
 
-    // ===============================================================
-    // FIX CHINH: Sound.valueOf() gay NullPointerException tren Paper 1.20.5+
-    // vi key registry cua mot so sound (UI_BUTTON_CLICK, ...) la null.
-    // => Dung API playSound(Location, String, ...) cua Paper, fallback ve
-    //    enum Sound neu server cu, va bat Throwable de khong bao gio crash event.
-    // ===============================================================
     private void playSound(Player player, String soundType) {
         String rawName = plugin.getConfig().getString("sounds." + soundType, "");
-        if (rawName == null || rawName.isEmpty()) return;
-
         float volume = (float) plugin.getConfig().getDouble("sounds." + soundType + "-volume", 0.5);
-
-        // Thu 1: Paper API nhan truc tiep ten sound dang String (namespace hien dai).
-        try {
-            player.playSound(player.getLocation(), rawName.toLowerCase(), volume, 1.0f);
-            return;
-        } catch (Throwable ignored) {
-            // Server khong ho tro -> fallback.
-        }
-
-        // Thu 2: Fallback cho server cu, dung enum Sound.
-        try {
-            Sound sound = Sound.valueOf(rawName.toUpperCase());
-            player.playSound(player.getLocation(), sound, volume, 1.0f);
-        } catch (Throwable ignored) {
-            // Sound khong hop le trong ca 2 cach -> bo qua, khong lam sap event.
-        }
+        GuiUtil.playSound(player, rawName, volume, 1.0f);
     }
 
     private String formatNumber(double value) {
