@@ -1,94 +1,101 @@
-# LegendaryShop Premium
+# LegendaryShop
 
-**LegendaryShop Premium 2.0.0** is a configurable GUI shop and selling system for Paper servers. It supports Vault economy purchases, XShards purchases, SmartSpawner delivery, category menus, quantity selection, and a configurable sell GUI.
+**LegendaryShop 2.1.0** is a configurable GUI shop and selling plugin for Minecraft Java servers.
 
-> Target platform: Paper 1.21.4 · Java 21
+## Supported server software
 
-## Core features
+- Paper 1.21.x
+- Spigot 1.21.x
+- Purpur 1.21.x
+- Pufferfish 1.21.x
+- Other server distributions that remain compatible with the Bukkit/Spigot 1.21 API
 
-- Category shop menus with configurable materials, display names, prices, and default quantities.
-- Purchase confirmation GUI with quantity controls and a configurable per-transaction limit.
-- Vault purchases that check the economy provider's transaction response.
-- XShards purchases with balance verification through PlaceholderAPI.
-- SmartSpawner delivery for configured spawner types.
-- \`/sell\`, \`/sellall\`, and drag-and-drop \`/sellgui\`.
-- Configurable sell prices and menu sounds.
-- Administrative configuration reload and integration diagnostics.
-- Player session cleanup on disconnect.
-- Maven unit tests and GitHub Actions verification.
+The source is compiled against the Spigot API baseline instead of Paper-only methods. CI compiles and tests against API snapshots for 1.21, 1.21.1, 1.21.4 and 1.21.11.
 
-## Requirements and integrations
+**Java:** 21
 
-| Component | Requirement | Purpose |
-|---|---|---|
-| Paper | 1.21.4 | Server API |
-| Java | 21 | Runtime and build |
-| Vault + economy provider | Optional | Money shop and selling |
-| XShards | Optional | Shards shop |
-| PlaceholderAPI | Recommended with XShards | Verify a player's Shards balance |
-| SmartSpawner | Optional | Deliver configured spawners |
+Folia is not currently declared as supported. Its region-threaded execution model needs a separate compatibility implementation and runtime testing.
 
-The plugin can start without optional integrations. A feature requiring a missing integration is unavailable rather than silently reporting a successful transaction.
+## Features
+
+- Category-based shop menus with configurable items, prices, icons and display names.
+- Multi-page category and Shards menus for large catalogs.
+- Purchase confirmation with quantity controls and a configurable per-purchase cap.
+- Vault purchases with transaction-response validation.
+- XShards payments with optional PlaceholderAPI balance verification and fail-closed defaults.
+- SmartSpawner command integration.
+- /sell, /sellall and drag-and-drop /sellgui.
+- Configurable sell prices, messages, GUI titles and sounds.
+- /lsadmin reload, /lsadmin status and /lsadmin help.
+- Input validation, player-session cleanup and automated tests.
+
+## Optional integrations
+
+| Plugin | Purpose |
+|---|---|
+| Vault + an economy provider | Money purchases and selling |
+| XShards | Shards purchases |
+| PlaceholderAPI | Read and verify the player's Shards balance |
+| SmartSpawner | Deliver configured spawners |
+
+LegendaryShop can start without optional integrations. A feature that requires a missing integration is disabled safely.
 
 ## Installation
 
-1. Build with Java 21 and Maven, or download the artifact from a successful GitHub Actions run.
-2. Place \`LegendaryShop.jar\` in the server's \`plugins\` directory.
-3. Install the optional dependencies required by the shop sections you use.
-4. Start the server once to generate \`plugins/LegendaryShop/config.yml\`.
-5. Configure prices, categories, messages, sounds, and integration commands.
-6. Restart the server or run \`/lsadmin reload\`.
+1. Use Java 21 and a Paper, Spigot, Purpur or Pufferfish 1.21.x server.
+2. Place LegendaryShop.jar in the server's plugins folder.
+3. Install the optional dependencies required by your configured shop sections.
+4. Start the server once to generate plugins/LegendaryShop/config.yml.
+5. Configure prices, categories, messages, sounds and integration commands.
+6. Restart the server or use /lsadmin reload.
 
 ## Commands
 
 | Command | Description | Permission |
 |---|---|---|
-| \`/shop\` | Open the main shop | \`legendaryshop.use\` |
-| \`/sell\` | Sell the item in your main hand | \`legendaryshop.sell\` |
-| \`/sellall\` | Sell configured materials in storage | \`legendaryshop.sell\` |
-| \`/sellgui\` | Open the drag-and-drop sell menu | \`legendaryshop.sell\` |
-| \`/lsadmin reload\` | Reload configuration and providers | \`legendaryshop.admin\` |
-| \`/lsadmin status\` | Display integration and sell-price status | \`legendaryshop.admin\` |
-| \`/lsadmin help\` | Show administration help | \`legendaryshop.admin\` |
+| /shop | Open the main shop | legendaryshop.use |
+| /sell | Sell the item in your main hand | legendaryshop.sell |
+| /sellall | Sell all configured materials in storage | legendaryshop.sell |
+| /sellgui | Open the drag-and-drop sell menu | legendaryshop.sell |
+| /lsadmin reload | Reload config and integrations | legendaryshop.admin |
+| /lsadmin status | Display integration status | legendaryshop.admin |
+| /lsadmin help | Show administration help | legendaryshop.admin |
 
-## Important configuration
+## Security settings
 
-Existing category definitions, sell-price sections, GUI titles, sounds, and messages are retained. The following security settings are appended to the generated config:
+The existing config is retained. These settings are available under the security section:
 
-\`\`\`yaml
+```yaml
 security:
   max-quantity-per-purchase: 64
   allow-unverified-shard-withdrawal: false
-\`\`\`
+```
 
-When using XShards, set the command templates and balance placeholder to match the exact syntax exposed by the installed XShards version:
+By default, Shards purchases are blocked when the balance cannot be read or the reduction cannot be verified. Only enable unverified withdrawals when the configured XShards command is known to enforce the charge correctly.
 
-\`\`\`yaml
-integrations:
-  xshards:
-    check-balance-before-purchase: true
-    balance-placeholder: "%xshards_playershards%"
-    remove-command: "xshards take %player% %amount%"
-    give-command: "xshards give %player% %amount%"
-\`\`\`
+## Build and verification
 
-**Security note:** this integration drives XShards through configured console commands because the plugin does not use an XShards Java economy provider. By default, LegendaryShop requires a readable balance and verifies that it decreased by the requested amount before delivering the purchased item. If you set \`allow-unverified-shard-withdrawal: true\`, only command dispatch can be checked; the shop cannot guarantee that the other plugin actually charged the player.
+Build with Java 21:
 
-## Build and test
-
-\`\`\`bash
+```bash
 mvn -B clean verify
-\`\`\`
+```
 
-This runs unit tests and packages \`target/LegendaryShop.jar\`. GitHub Actions runs the same verification for premium-branch pushes and pull requests targeting \`main\`.
+To compile against a specific Spigot API snapshot:
 
-## Compatibility notes
+```bash
+mvn -B clean verify -Dminecraft.api.version=1.21.4
+```
 
-- Existing category items, sale prices, GUI configuration, and integration command templates are preserved.
-- The legacy \`integrations.xshards.take-command\` key remains supported as a fallback; migrate it to \`remove-command\` when convenient.
-- Invalid, zero, negative, NaN, or infinite sell prices are skipped and reported to the server log.
-- Shards purchases are blocked when the balance cannot be verified unless the administrator explicitly opts into unverified withdrawals.
+The GitHub Actions workflow runs clean verify against four 1.21 API baselines. This is source/API compatibility verification; a separate smoke test on each actual server distribution is still required before production deployment.
+
+## Upgrade notes
+
+- Existing categories, item prices, sell prices, GUI titles, messages, sounds and integration commands are preserved.
+- Legacy integrations.xshards.take-command remains accepted as a fallback; prefer integrations.xshards.remove-command.
+- Invalid or non-positive prices are ignored and logged.
+- Large shop catalogs now use pagination rather than overflowing inventory slots.
 
 ## License
 
-No license has been declared for this repository. Add a license file before redistributing the project under an open-source license.
+No license has been declared for this repository. Add a license before redistributing the project under an open-source license.

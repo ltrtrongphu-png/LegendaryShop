@@ -5,6 +5,7 @@ import com.example.legendaryshop.commands.SellCommand;
 import com.example.legendaryshop.commands.SellGuiCommand;
 import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
+import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
 import com.example.legendaryshop.listeners.ShopSessionListener;
@@ -14,7 +15,6 @@ import com.example.legendaryshop.managers.ShardsManager;
 import com.example.legendaryshop.managers.ShopManager;
 import com.example.legendaryshop.managers.SpawnerManager;
 import org.bukkit.ChatColor;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -50,7 +50,7 @@ public final class LegendaryShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
         getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 
-        getLogger().info("LegendaryShop Premium " + getDescription().getVersion() + " enabled.");
+        getLogger().info("LegendaryShop " + getDescription().getVersion() + " enabled.");
         if (!economyManager.isAvailable()) {
             getLogger().warning("Vault/economy provider unavailable; money purchases and selling are disabled.");
         }
@@ -116,19 +116,8 @@ public final class LegendaryShop extends JavaPlugin {
 
     public void playSellSound(Player player) {
         String rawName = getConfig().getString("sounds.purchase-successful", "");
-        if (rawName == null || rawName.isEmpty()) return;
         float volume = (float) getConfig().getDouble("sounds.purchase-successful-volume", 0.5);
-        try {
-            player.playSound(player.getLocation(), rawName.toLowerCase(), volume, 1.0f);
-            return;
-        } catch (Throwable ignored) {
-            // Fall back to the enum API on servers that do not support string sounds.
-        }
-        try {
-            player.playSound(player.getLocation(), Sound.valueOf(rawName.toUpperCase()), volume, 1.0f);
-        } catch (Throwable ignored) {
-            // Invalid optional sound names are ignored rather than crashing an event.
-        }
+        GuiUtil.playSound(player, rawName, volume, 1.0f);
     }
 
     public String colorize(String value) {

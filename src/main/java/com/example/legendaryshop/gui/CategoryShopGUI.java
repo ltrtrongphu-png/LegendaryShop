@@ -1,6 +1,7 @@
 package com.example.legendaryshop.gui;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.util.ShopPagination;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -11,28 +12,23 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-public class CategoryShopGUI {
-
+public final class CategoryShopGUI {
     private final LegendaryShop plugin;
 
     public CategoryShopGUI(LegendaryShop plugin) {
         this.plugin = plugin;
     }
 
-    /** Danh sách id vật phẩm theo đúng thứ tự trong config (dùng để map slot -> item ở listener). */
     public static List<String> getItemIds(LegendaryShop plugin, String category) {
         List<String> ids = new ArrayList<>();
         ConfigurationSection section = plugin.getConfig().getConfigurationSection("categories." + category + ".items");
-        if (section != null) {
-            ids.addAll(section.getKeys(false));
-        }
+        if (section != null) ids.addAll(section.getKeys(false));
         return ids;
     }
 
     public static int computeSize(int itemCount) {
         int rowsForItems = Math.max(1, (int) Math.ceil(itemCount / 9.0));
-        int size = (rowsForItems + 2) * 9;
-        return Math.min(size, 54);
+        return Math.min((rowsForItems + 2) * 9, 54);
     }
 
     public static int backButtonSlot(int size) {
@@ -41,54 +37,63 @@ public class CategoryShopGUI {
 
     public void open(Player player, String category) {
         List<String> itemIds = getItemIds(plugin, category);
-        int size = computeSize(itemIds.size());
+        int pageCount = ShopPagination.pageCount(itemIds.size());
+        int page = ShopPagination.clampPage(
+                plugin.getShopManager().getCategoryPage(player, category), itemIds.size());
+        plugin.getShopManager().setCategoryPage(player, category, page);
 
+        int size = pageCount > 1 ? 54 : computeSize(itemIds.size());
         String prefix = plugin.getConfig().getString("gui.category-title-prefix", "Shop - ");
-        String catName = plugin.getConfig().getString("categories." + category + ".display-name", category);
-        Inventory inv = Bukkit.createInventory(null, size, GuiUtil.colorize(prefix + catName));
+        String categoryName = plugin.getConfig().getString("categories." + category + ".display-name", category);
+        Inventory inventory = Bukkit.createInventory(null, size, GuiUtil.colorize(prefix + categoryName));
 
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
-        for (int i = 0; i < size; i++) {
-            inv.setItem(i, filler);
-        }
+        for (int slot = 0; slot < size; slot++) inventory.setItem(slot, filler);
 
-        int slot = 9;
-        for (String id : itemIds) {
-            ConfigurationSection itemSection = plugin.getConfig().getConfigurationSection("categories." + category + ".items." + id);
-            if (itemSection == null) {
-                slot++;
-                continue;
-            }
+        int start = ShopPagination.startIndex(page);
+        int visible = ShopPagination.visibleCount(itemIds.size(), page);
+        for (int index = 0; index < visible; index++) {
+            String id = itemIds.get(start + index);
+            ConfigurationSection itemSection = plugin.getConfig()
+                    .getConfigurationSection("categories." + category + ".items." + id);
+            if (itemSection == null) continue;
+
             Material material = Material.matchMaterial(itemSection.getString("material", "STONE"));
-            if (material == null) material = Material.STONE;
-
-            // Nếu là spacer (AIR) -> chỉ chiếm slot, không render item, không cần price
-            if (material == Material.AIR) {
-                slot++;
-                continue;
+            if (material == null) {
+                plugin.getLogger().warning("Invalid material for categories." + category + ".items." + id);
+                material = Material.BARRIER;
             }
+            if (material.isAir()) continue;
 
-            double price = itemSection.getDouble("price");
-            String niceName = GuiUtil.properCase(id);
-
-            inv.setItem(slot, GuiUtil.item(material,
-                    "&f" + niceName,
-                    "&7Giá: &a$" + formatPrice(price),
+            double price = itemSection.getDouble("price", Double.NaN);
+            String priceText = Double.isFinite(price) && price > 0.0
+                    ? "&a$" + formatPrice(price) : "&cUnavailable - invalid price";
+            inventory.setItem(9 + index, GuiUtil.item(material,
+                    "&f" + GuiUtil.properCase(id),
+                    "&7Price: " + priceText,
                     "",
-                    "&eNhấn để mua"));
-            slot++;
+                    "&eClick to purchase"));
         }
 
-        int backSlot = backButtonSlot(size);
-        inv.setItem(backSlot, GuiUtil.item(Material.ARROW, "&cQuay lại", "&7Trở về shop chính"));
+        inventory.setItem(backButtonSlot(size),
+                GuiUtil.item(Material.ARROW, "&cBack", "&7Return to the main shop"));
 
-        player.openInventory(inv);
+        if (pageCount > 1) {
+            inventory.setItem(ShopPagination.PREVIOUS_SLOT,
+                    GuiUtil.item(Material.ARROW, page > 0 ? "&ePrevious page" : "&8No previous page"));
+            inventory.setItem(ShopPagination.PAGE_INFO_SLOT,
+                    GuiUtil.item(Material.BOOK, "&fPage " + (page + 1) + "/" + pageCount,
+                            "&7" + itemIds.size() + " entries"));
+            inventory.setItem(ShopPagination.NEXT_SLOT,
+                    GuiUtil.item(Material.ARROW, page < pageCount - 1 ? "&eNext page" : "&8No next page"));
+        }
+
+        player.openInventory(inventory);
     }
 
     private String formatPrice(double price) {
-        if (price == Math.floor(price)) {
-            return String.valueOf((long) price);
-        }
-        return String.valueOf(price);
+        return price == Math.floor(price)
+                ? String.format(java.util.Locale.ROOT, "%,.0f", price)
+                : String.format(java.util.Locale.ROOT, "%,.2f", price);
     }
 }

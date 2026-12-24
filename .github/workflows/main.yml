@@ -1,8 +1,8 @@
-name: LegendaryShop Premium CI
+name: LegendaryShop CI
 
 on:
   push:
-    branches: [ "main", "premium/**" ]
+    branches: [ "main", "release/**", "premium/**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -12,7 +12,13 @@ permissions:
 
 jobs:
   verify:
+    name: Verify against Spigot API ${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft-api-version: [ "1.21", "1.21.1", "1.21.4", "1.21.11" ]
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -22,11 +28,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Verify with Maven
-        run: mvn -B clean verify
+      - name: Verify against selected API
+        run: mvn -B -U clean verify -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Premium
+          name: LegendaryShop-${{ matrix.minecraft-api-version }}
           path: target/LegendaryShop.jar
           if-no-files-found: error

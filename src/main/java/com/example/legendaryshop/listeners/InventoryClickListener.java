@@ -225,7 +225,7 @@ public class InventoryClickListener implements Listener {
             handlePurchase(player, context, currentQty);
         } else if (slot == 21) {
             playSound(player, "click");
-            plugin.getShopManager().clear(player);
+            plugin.getShopManager().clearPurchase(player);
             if ("shard".equals(context.getCategory())) {
                 new ShardShopGUI(plugin).open(player);
             } else {

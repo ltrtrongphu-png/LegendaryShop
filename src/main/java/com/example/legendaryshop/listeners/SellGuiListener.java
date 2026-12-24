@@ -28,8 +28,8 @@ public final class SellGuiListener implements Listener {
 
         int size = event.getView().getTopInventory().getSize();
         int lastRowStart = SellGui.lastRowStart(size);
-        int confirmSlot = plugin.getConfig().getInt("sell.confirm-slot", lastRowStart + 4);
-        int cancelSlot = plugin.getConfig().getInt("sell.cancel-slot", lastRowStart);
+        int confirmSlot = SellGui.confirmButtonSlot(plugin, size);
+        int cancelSlot = SellGui.cancelButtonSlot(plugin, size);
         int rawSlot = event.getRawSlot();
 
         if (rawSlot >= lastRowStart && rawSlot < size) {
