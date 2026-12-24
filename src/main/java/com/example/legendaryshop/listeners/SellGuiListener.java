@@ -2,6 +2,8 @@ package com.example.legendaryshop.listeners;
 
 import com.example.legendaryshop.LegendaryShop;
 import com.example.legendaryshop.gui.SellGui;
+import com.example.legendaryshop.managers.EconomyManager;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -12,8 +14,9 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
-public class SellGuiListener implements Listener {
+import java.util.Locale;
 
+public final class SellGuiListener implements Listener {
     private final LegendaryShop plugin;
 
     public SellGuiListener(LegendaryShop plugin) {
@@ -23,39 +26,30 @@ public class SellGuiListener implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!SellGui.isSellGuiTitle(plugin, title)) return;
+        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
 
-        Inventory top = event.getView().getTopInventory();
-        int size = top.getSize();
+        int size = event.getView().getTopInventory().getSize();
         int lastRowStart = SellGui.lastRowStart(size);
-
-        int confirmSlot = plugin.getConfig().getInt("sell.confirm-slot", lastRowStart + 4);
-        int cancelSlot = plugin.getConfig().getInt("sell.cancel-slot", lastRowStart);
-
+        int confirmSlot = SellGui.confirmButtonSlot(plugin, size);
+        int cancelSlot = SellGui.cancelButtonSlot(plugin, size);
         int rawSlot = event.getRawSlot();
 
-        // Click vao hang nut (hang cuoi cua GUI ban) -> luon huy thao tac mac dinh, chi xu ly rieng
         if (rawSlot >= lastRowStart && rawSlot < size) {
             event.setCancelled(true);
             if (rawSlot == confirmSlot) {
-                confirmSell(player, top, lastRowStart);
+                confirmSell(player, event.getView().getTopInventory(), lastRowStart);
             } else if (rawSlot == cancelSlot) {
-                cancelSell(player, top, lastRowStart);
+                cancelSell(player, event.getView().getTopInventory(), lastRowStart);
             }
         }
-        // Cac o con lai (vung tha item) cho phep thao tac binh thuong (khong cancel)
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!SellGui.isSellGuiTitle(plugin, title)) return;
-
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
         int size = event.getView().getTopInventory().getSize();
         int lastRowStart = SellGui.lastRowStart(size);
-
         for (int rawSlot : event.getRawSlots()) {
             if (rawSlot >= lastRowStart && rawSlot < size) {
                 event.setCancelled(true);
@@ -67,42 +61,58 @@ public class SellGuiListener implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!SellGui.isSellGuiTitle(plugin, title)) return;
-
+        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
         Inventory top = event.getView().getTopInventory();
-        int size = top.getSize();
-        int lastRowStart = SellGui.lastRowStart(size);
-
-        // Tra lai vat pham con sot (vd nguoi choi bam ESC thay vi bam Xac nhan/Huy)
-        returnItems(player, top, lastRowStart);
+        returnItems(player, top, SellGui.lastRowStart(top.getSize()));
     }
 
     private void confirmSell(Player player, Inventory top, int lastRowStart) {
-        double total = 0;
-        int itemTypesSold = 0;
-
-        for (int i = 0; i < lastRowStart; i++) {
-            ItemStack item = top.getItem(i);
-            if (item == null || item.getType() == Material.AIR) continue;
-
-            Material type = item.getType();
-            if (plugin.getSellManager().isSellable(type)) {
-                total += plugin.getSellManager().getUnitPrice(type) * item.getAmount();
-                itemTypesSold++;
-                top.setItem(i, null);
-            } else {
-                giveOrDrop(player, item);
-                top.setItem(i, null);
-            }
-        }
-
-        if (total <= 0) {
-            player.sendMessage(plugin.sellMsg("nothing-to-sell"));
+        EconomyManager economy = plugin.getEconomyManager();
+        if (!economy.isAvailable()) {
+            player.sendMessage(ChatColor.RED
+                    + "Selling is unavailable because Vault or an economy provider is not enabled. Your items are safe.");
             return;
         }
 
-        plugin.getEconomyManager().deposit(player, total);
+        double total = 0.0;
+        int sellableStacks = 0;
+        int totalItems = 0;
+        for (int slot = 0; slot < lastRowStart; slot++) {
+            ItemStack item = top.getItem(slot);
+            if (item == null || item.getType() == Material.AIR
+                    || !plugin.getSellManager().isSellable(item.getType())) continue;
+            total += plugin.getSellManager().getUnitPrice(item.getType()) * item.getAmount();
+            if (!Double.isFinite(total)) {
+                player.sendMessage(ChatColor.RED + "Sale total is invalid. Your items are safe.");
+                return;
+            }
+            sellableStacks++;
+            totalItems += item.getAmount();
+        }
+
+        if (sellableStacks == 0 || total <= 0.0) {
+            player.sendMessage(plugin.sellMsg("nothing-to-sell"));
+            return;
+        }
+        if (!plugin.getProtectionManager().tryAcquire(player, "sell-gui")) return;
+        if (!economy.deposit(player, total)) {
+            player.sendMessage(ChatColor.RED
+                    + "Payment failed. Your items are still in the sell menu.");
+            return;
+        }
+
+        // Only mutate the GUI after Vault confirms the deposit.
+        for (int slot = 0; slot < lastRowStart; slot++) {
+            ItemStack item = top.getItem(slot);
+            if (item == null || item.getType() == Material.AIR) continue;
+            top.setItem(slot, null);
+            if (!plugin.getSellManager().isSellable(item.getType())) {
+                giveOrDrop(player, item);
+            }
+        }
+
+        plugin.getEditionFeatures().recordSale(player, "sell-gui", totalItems, total);
+        plugin.getAuditManager().record("SELL_GUI", player, "sell-gui", totalItems, "MONEY", total);
         player.sendMessage(plugin.sellMsg("gui-sold").replace("%price%", formatNumber(total)));
         plugin.playSellSound(player);
         player.closeInventory();
@@ -115,24 +125,23 @@ public class SellGuiListener implements Listener {
     }
 
     private void returnItems(Player player, Inventory top, int lastRowStart) {
-        for (int i = 0; i < lastRowStart; i++) {
-            ItemStack item = top.getItem(i);
+        for (int slot = 0; slot < lastRowStart; slot++) {
+            ItemStack item = top.getItem(slot);
             if (item == null || item.getType() == Material.AIR) continue;
+            top.setItem(slot, null);
             giveOrDrop(player, item);
-            top.setItem(i, null);
         }
     }
 
     private void giveOrDrop(Player player, ItemStack item) {
         for (ItemStack extra : player.getInventory().addItem(item).values()) {
-            player.getWorld().dropItem(player.getLocation(), extra);
+            player.getWorld().dropItemNaturally(player.getLocation(), extra);
         }
     }
 
     private String formatNumber(double value) {
-        if (value == Math.floor(value)) {
-            return String.format("%,d", (long) value);
-        }
-        return String.format("%,.2f", value);
+        return value == Math.floor(value)
+                ? String.format(Locale.ROOT, "%,d", (long) value)
+                : String.format(Locale.ROOT, "%,.2f", value);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.legendaryshop.commands;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.managers.EconomyManager;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
@@ -10,8 +11,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
-public class SellAllCommand implements CommandExecutor {
+import java.util.Locale;
 
+public final class SellAllCommand implements CommandExecutor {
     private final LegendaryShop plugin;
 
     public SellAllCommand(LegendaryShop plugin) {
@@ -21,11 +23,11 @@ public class SellAllCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Lenh nay chi danh cho nguoi choi.");
+            sender.sendMessage("This command can only be used by a player.");
             return true;
         }
         if (!player.hasPermission("legendaryshop.sell")) {
-            player.sendMessage(ChatColor.RED + "Ban khong co quyen dung lenh nay.");
+            player.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
             return true;
         }
         if (!plugin.getSellManager().isEnabled()) {
@@ -33,44 +35,55 @@ public class SellAllCommand implements CommandExecutor {
             return true;
         }
 
-        PlayerInventory inv = player.getInventory();
-        ItemStack[] contents = inv.getStorageContents();
-
-        double total = 0;
-        int itemTypesSold = 0;
-
-        for (int i = 0; i < contents.length; i++) {
-            ItemStack item = contents[i];
-            if (item == null || item.getType() == Material.AIR) continue;
-
-            Material type = item.getType();
-            if (!plugin.getSellManager().isSellable(type)) continue;
-
-            double unitPrice = plugin.getSellManager().getUnitPrice(type);
-            total += unitPrice * item.getAmount();
-            itemTypesSold++;
-            contents[i] = null;
-        }
-
-        if (total <= 0) {
-            player.sendMessage(plugin.sellMsg("nothing-to-sell"));
+        EconomyManager economy = plugin.getEconomyManager();
+        if (!economy.isAvailable()) {
+            player.sendMessage(ChatColor.RED + "Selling is unavailable because Vault or an economy provider is not enabled.");
             return true;
         }
 
-        inv.setStorageContents(contents);
-        plugin.getEconomyManager().deposit(player, total);
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] contents = inventory.getStorageContents();
+        ItemStack[] updatedContents = contents.clone();
+        double total = 0.0;
+        int stacksSold = 0;
 
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || item.getType() == Material.AIR
+                    || !plugin.getSellManager().isSellable(item.getType())) continue;
+
+            total += plugin.getSellManager().getUnitPrice(item.getType()) * item.getAmount();
+            if (!Double.isFinite(total)) {
+                player.sendMessage(ChatColor.RED + "Sale total is invalid. No items were removed.");
+                return true;
+            }
+            stacksSold++;
+            updatedContents[slot] = null;
+        }
+
+        if (stacksSold == 0 || total <= 0.0) {
+            player.sendMessage(plugin.sellMsg("nothing-to-sell"));
+            return true;
+        }
+        if (!plugin.getProtectionManager().tryAcquire(player, "sell-all")) return true;
+        if (!economy.deposit(player, total)) {
+            player.sendMessage(ChatColor.RED + "Payment failed. Your items were not removed.");
+            return true;
+        }
+
+        inventory.setStorageContents(updatedContents);
+        plugin.getEditionFeatures().recordSale(player, "sell-all", stacksSold, total);
+        plugin.getAuditManager().record("SELL_ALL", player, "sell-all", stacksSold, "MONEY", total);
         player.sendMessage(plugin.sellMsg("sold-all")
-                .replace("%count%", String.valueOf(itemTypesSold))
+                .replace("%count%", String.valueOf(stacksSold))
                 .replace("%price%", formatNumber(total)));
         plugin.playSellSound(player);
         return true;
     }
 
     private String formatNumber(double value) {
-        if (value == Math.floor(value)) {
-            return String.format("%,d", (long) value);
-        }
-        return String.format("%,.2f", value);
+        return value == Math.floor(value)
+                ? String.format(Locale.ROOT, "%,d", (long) value)
+                : String.format(Locale.ROOT, "%,.2f", value);
     }
 }

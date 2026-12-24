@@ -1,33 +1,57 @@
-name: Build LegendaryShop
+name: LegendaryShop Dual Edition CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "release/**", "editions/**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  verify:
+    name: ${{ matrix.edition }} — Spigot API ${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [ "standard", "premium" ]
+        minecraft-api-version: [ "1.21", "1.21.1", "1.21.4", "1.21.11" ]
 
     steps:
-      - name: Checkout code
+      - name: Checkout source
         uses: actions/checkout@v4
-
-      - name: Set up JDK 21
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
           cache: maven
-
-      - name: Build with Maven
-        run: mvn -B clean package
-
-      - name: Upload LegendaryShop.jar
+      - name: Build and test Standard edition
+        if: matrix.edition == 'standard'
+        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
+      - name: Build, test and obfuscate Premium edition
+        if: matrix.edition == 'premium'
+        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
+      - name: Verify Premium protected archive
+        if: matrix.edition == 'premium'
+        run: |
+          test -s target/LegendaryShop-Pre1.0.0-protected.jar
+          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^plugin.yml$'
+          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^edition.properties$'
+      - name: Upload Standard artifact
+        if: matrix.edition == 'standard'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-jar
-          path: target/LegendaryShop.jar
+          name: LegendaryShop-Standard-${{ matrix.minecraft-api-version }}
+          path: target/LegendaryShop-1.0.0.jar
+          if-no-files-found: error
+      - name: Upload Premium protected artifact
+        if: matrix.edition == 'premium'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegendaryShop-Premium-${{ matrix.minecraft-api-version }}
+          path: target/LegendaryShop-Pre1.0.0-protected.jar
           if-no-files-found: error

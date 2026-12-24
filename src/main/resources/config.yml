@@ -879,3 +879,26 @@ sell:
     YELLOW_STAINED_GLASS_PANE: 0.5
     YELLOW_TERRACOTTA: 1.0
     YELLOW_WOOL: 1.0
+
+# Safety and transaction settings (optional integrations remain backwards compatible).
+security:
+  # Maximum quantity selectable in one purchase GUI transaction.
+  max-quantity-per-purchase: 64
+
+  # Shards purchases fail closed if the balance cannot be read or a withdrawal
+  # cannot be verified. Enable only if your XShards setup cannot expose a balance.
+  allow-unverified-shard-withdrawal: false
+
+  # Shared protection for Standard and Premium editions.
+  rate-limit-enabled: true
+  action-cooldown-ms: 500
+  max-actions-per-minute: 30
+  audit-log-enabled: true
+
+# Premium reporting and license enforcement are built into the Premium edition.
+
+# Premium license settings. Generate an Ed25519 key pair with tools/license/LicenseTool.java.
+# Keep the private key outside the repository. Add the public key and signed token before distribution.
+license:
+  public-key: ""
+  token: ""

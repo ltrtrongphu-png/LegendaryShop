@@ -1,38 +1,38 @@
-name: LegendaryShop
-version: '1.0.0'
+name: ${plugin.display.name}
+version: '${project.version}'
 main: com.example.legendaryshop.LegendaryShop
 api-version: '1.21'
-author: YourName
-description: Plugin shop GUI - mua bang tien (Vault) hoac bang Shards (XShards), ho tro spawner qua SmartSpawner
+author: LegendaryShop Project
+description: Configurable Minecraft GUI shop, selling and currency integrations.
 
 softdepend: [Vault, PlaceholderAPI, XShards, SmartSpawner]
 
 commands:
   shop:
-    description: Mo GUI shop chinh
+    description: Open the main shop.
     usage: /<command>
     aliases: [legendaryshop, lshop]
   legendaryshopadmin:
-    description: Lenh quan tri LegendaryShop
-    usage: /legendaryshopadmin <reload>
+    description: Manage LegendaryShop.
+    usage: /legendaryshopadmin <reload|status|analytics|license|help>
     aliases: [lsadmin]
   sell:
-    description: Ban vat pham dang cam tren tay
+    description: Sell the item in your main hand.
     usage: /<command>
   sellall:
-    description: Ban tat ca vat pham hop le trong tui do
+    description: Sell all configured items in storage.
     usage: /<command>
   sellgui:
-    description: Mo GUI keo tha vat pham de ban
+    description: Open the drag-and-drop sell menu.
     usage: /<command>
 
 permissions:
   legendaryshop.use:
-    description: Quyen dung lenh /shop
+    description: Use /shop.
     default: true
   legendaryshop.admin:
-    description: Quyen quan tri LegendaryShop (reload...)
+    description: Manage LegendaryShop configuration and integrations.
     default: op
   legendaryshop.sell:
-    description: Quyen dung /sell, /sellall, /sellgui
+    description: Use /sell, /sellall and /sellgui.
     default: true

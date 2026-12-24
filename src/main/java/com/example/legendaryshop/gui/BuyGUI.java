@@ -9,6 +9,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Locale;
+
 public class BuyGUI {
 
     private final LegendaryShop plugin;
@@ -19,13 +21,24 @@ public class BuyGUI {
 
     public void open(Player player, PurchaseContext context, int initialQuantity) {
         plugin.getShopManager().setPurchaseContext(player, context);
-        plugin.getShopManager().setQuantity(player, Math.max(1, initialQuantity));
+        plugin.getShopManager().setQuantity(player,
+                Math.max(1, Math.min(initialQuantity, maxQuantity(context))));
         render(player);
     }
 
     public void updateQuantity(Player player, int newQuantity) {
-        plugin.getShopManager().setQuantity(player, newQuantity);
+        PurchaseContext context = plugin.getShopManager().getPurchaseContext(player);
+        if (context == null) return;
+        plugin.getShopManager().setQuantity(player,
+                Math.max(1, Math.min(newQuantity, maxQuantity(context))));
         render(player);
+    }
+
+    private int maxQuantity(PurchaseContext context) {
+        int maxStack = context.getDisplayMaterial().getMaxStackSize();
+        if (maxStack <= 0) maxStack = 64;
+        int configuredLimit = plugin.getConfig().getInt("security.max-quantity-per-purchase", 64);
+        return Math.max(1, Math.min(maxStack, configuredLimit));
     }
 
     private void render(Player player) {
@@ -42,16 +55,20 @@ public class BuyGUI {
             inv.setItem(i, filler);
         }
 
-        int maxStack = context.getDisplayMaterial().getMaxStackSize();
-        if (maxStack <= 0) maxStack = 64;
+        int maxStack = maxQuantity(context);
 
         // Cac nut dieu chinh so luong (chi hien neu item stack duoc > 1, vd spawner/tripwire cung stack 64 nen van cho dieu chinh)
         inv.setItem(9, GuiUtil.item(Material.LIME_DYE, "&a1", "&7Dat so luong = 1"));
         inv.setItem(10, GuiUtil.item(Material.RED_DYE, "&c-10", "&7Giam 10"));
         inv.setItem(11, GuiUtil.item(Material.RED_DYE, "&c-1", "&7Giam 1"));
 
-        double totalPrice = context.getPrice() * quantity;
-        String currencyLabel = context.getCurrency() == CurrencyType.MONEY ? ("$" + formatNumber(totalPrice)) : (formatNumber(totalPrice) + " Shards");
+        double unitPrice = plugin.getEditionFeatures().getUnitPrice(player, context);
+        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(unitPrice, quantity);
+        String currencyLabel = Double.isFinite(totalPrice)
+                ? (context.getCurrency() == CurrencyType.MONEY
+                    ? ("$" + formatNumber(totalPrice))
+                    : (formatNumber(totalPrice) + " Shards"))
+                : "Giá cấu hình không hợp lệ";
 
         inv.setItem(13, GuiUtil.item(context.getDisplayMaterial(),
                 "&f" + name + " &7x" + quantity,
@@ -75,8 +92,8 @@ public class BuyGUI {
 
     private String formatNumber(double value) {
         if (value == Math.floor(value)) {
-            return String.format("%,d", (long) value);
+            return String.format(Locale.ROOT, "%,d", (long) value);
         }
-        return String.format("%,.2f", value);
+        return String.format(Locale.ROOT, "%,.2f", value);
     }
 }
