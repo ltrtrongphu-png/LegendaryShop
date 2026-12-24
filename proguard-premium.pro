@@ -4,5 +4,4 @@
 -keep public class com.example.legendaryshop.LegendaryShop { *; }
 -keep class com.example.legendaryshop.premium.PremiumEditionFeatures { *; }
 -keepclassmembers class * { @org.bukkit.event.EventHandler <methods>; }
--keepresourcefiles plugin.yml,config.yml,edition.properties
 -dontwarn
