@@ -911,6 +911,6 @@ premium:
 # Premium license settings. Generate an Ed25519 key pair with tools/license/LicenseTool.java.
 # Keep the private key outside the repository. Add the public key and signed token before distribution.
 license:
-  required: false
+  required: true
   public-key: ""
   token: ""

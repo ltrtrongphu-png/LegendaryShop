@@ -147,6 +147,14 @@
                         <groupId>com.github.wvengen</groupId>
                         <artifactId>proguard-maven-plugin</artifactId>
                         <version>2.6.1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.guardsquare</groupId>
+                                <artifactId>proguard-base</artifactId>
+                                <version>7.10.0</version>
+                                <scope>runtime</scope>
+                            </dependency>
+                        </dependencies>
                         <executions>
                             <execution>
                                 <id>obfuscate-premium-jar</id>
@@ -157,7 +165,7 @@
                             </execution>
                         </executions>
                         <configuration>
-                            <proguardVersion>7.10</proguardVersion>
+                            <proguardVersion>7.10.0</proguardVersion>
                             <obfuscate>true</obfuscate>
                             <includeDependency>true</includeDependency>
                             <injar>${project.build.finalName}.jar</injar>

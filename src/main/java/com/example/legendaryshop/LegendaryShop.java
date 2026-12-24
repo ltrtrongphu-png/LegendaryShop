@@ -124,6 +124,7 @@ public final class LegendaryShop extends JavaPlugin {
         if (economyManager != null) economyManager.reload();
         if (shardsManager != null) shardsManager.reload();
         if (sellManager != null) sellManager.load();
+        editionFeatures = loadEditionFeatures();
         validateIntegrationConfig();
     }
 
