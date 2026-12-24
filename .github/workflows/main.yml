@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: \${{ matrix.edition }} — Spigot API \${{ matrix.minecraft-api-version }}
+    name: ${{ matrix.edition }} — Spigot API ${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -33,11 +33,11 @@ jobs:
 
       - name: Build and test Standard edition
         if: matrix.edition == 'standard'
-        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
 
       - name: Build, test and obfuscate Premium edition
         if: matrix.edition == 'premium'
-        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
 
       - name: Verify Standard edition package
         if: matrix.edition == 'standard'
