@@ -28,7 +28,7 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.YELLOW + "/lsadmin reload " + ChatColor.GRAY + "- reload configuration and providers");
             sender.sendMessage(ChatColor.YELLOW + "/lsadmin status " + ChatColor.GRAY + "- integration diagnostics");
             if (plugin.getEditionFeatures().isPremiumEdition()) {
-                sender.sendMessage(ChatColor.YELLOW + "/lsadmin analytics " + ChatColor.GRAY + "- shop metrics");
+                sender.sendMessage(ChatColor.YELLOW + "/lsadmin analytics [player] " + ChatColor.GRAY + "- shop and player reports");
                 sender.sendMessage(ChatColor.YELLOW + "/lsadmin license " + ChatColor.GRAY + "- Premium license status");
             }
             return true;
@@ -52,7 +52,11 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args[0].equalsIgnoreCase("analytics")) {
-            plugin.getEditionFeatures().sendAnalytics(sender);
+            if (args.length >= 2) {
+                plugin.getEditionFeatures().sendPlayerAnalytics(sender, args[1]);
+            } else {
+                plugin.getEditionFeatures().sendAnalytics(sender);
+            }
             return true;
         }
         if (args[0].equalsIgnoreCase("license")) {

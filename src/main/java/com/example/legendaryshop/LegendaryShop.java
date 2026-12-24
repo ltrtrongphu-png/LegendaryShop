@@ -96,7 +96,7 @@ public final class LegendaryShop extends JavaPlugin {
                 return (EditionFeatures) type.getConstructor(LegendaryShop.class).newInstance(this);
             } catch (ReflectiveOperationException exception) {
                 getLogger().severe("Premium feature module is missing or cannot be loaded: " + exception.getMessage());
-                getServer().getPluginManager().disablePlugin(this);
+                return null;
             }
         }
         return new EditionFeatures(this);

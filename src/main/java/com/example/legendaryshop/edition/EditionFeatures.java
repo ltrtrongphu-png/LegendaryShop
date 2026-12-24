@@ -17,6 +17,18 @@ public class EditionFeatures {
         return false;
     }
 
+    public boolean isLicenseActive() {
+        return true;
+    }
+
+    public boolean isLicenseRequired() {
+        return false;
+    }
+
+    public String getLicenseStatus() {
+        return "No license required.";
+    }
+
     public double getUnitPrice(Player player, PurchaseContext context) {
         return context.getPrice();
     }
@@ -33,6 +45,10 @@ public class EditionFeatures {
 
     public void sendAnalytics(CommandSender sender) {
         sender.sendMessage("§cAnalytics nâng cao chỉ có trong LegendaryShop Premium.");
+    }
+
+    public void sendPlayerAnalytics(CommandSender sender, String playerName) {
+        sendAnalytics(sender);
     }
 
     public void sendLicenseStatus(CommandSender sender) {

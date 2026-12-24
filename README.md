@@ -26,35 +26,26 @@ Standard is the full core product for servers that need a strong configurable sh
 ## Premium edition
 
 Premium includes everything in Standard, plus:
-- Permission-based discounts, with the best matching discount applied and a hard 75% maximum.
-- Independent daily spending limits for Vault money and Shards.
-- Configurable maximum quantity per item for each purchase.
-- Persistent analytics for successful purchases, gross currency volume, sale count, payouts and the five most purchased item keys.
-- Signed Ed25519 license verification and Premium license diagnostics.
+- Persistent economy analytics: total purchases, gross Money/Shards volume, sales, payouts and unique buyers.
+- Item and category performance reports, including the five most purchased items and highest-activity customers.
+- Per-player purchase and sell reports through \`/lsadmin analytics [player]\`.
+- Signed Ed25519 license verification; Premium refuses to start if required licensing is invalid.
 - Premium bytecode obfuscation in the protected distribution artifact.
 
 Premium commands:
-- \`/lsadmin analytics\`
-- \`/lsadmin license\`
+- \`/lsadmin analytics\` — global server report.
+- \`/lsadmin analytics [player]\` — individual player report.
+- \`/lsadmin license\` — license diagnostics.
 
-Premium configuration:
+Premium deliberately does not include daily spending caps, per-item purchase limits or permission-based discounts. Shared anti-spam protection remains enabled in both editions.
+
+Premium license configuration:
 \`\`\`yaml
-premium:
-  purchase:
-    max-quantity-per-item: 0
-    daily-money-limit: 0
-    daily-shards-limit: 0
-  discounts:
-    legendaryshop.discount.vip: 5
-    legendaryshop.discount.elite: 10
-
 license:
-  required: false
-  public-key: ""
-  token: ""
+  required: true
+  public-key: "YOUR_ED25519_PUBLIC_KEY"
+  token: "SIGNED_LICENSE_TOKEN"
 \`\`\`
-
-A value of \`0\` disables the corresponding purchase cap. Permission discount values are percentages and are clamped to 75%.
 
 ### Configure signed licenses before customer distribution
 
