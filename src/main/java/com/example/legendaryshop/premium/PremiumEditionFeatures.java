@@ -30,7 +30,7 @@ public final class PremiumEditionFeatures extends EditionFeatures {
         super(plugin);
         this.dataFile = new File(plugin.getDataFolder(), "premium-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
-        this.licenseRequired = plugin.getConfig().getBoolean("license.required", true);
+        this.licenseRequired = true;
 
         PremiumLicenseVerifier.Verification verification = PremiumLicenseVerifier.verify(
                 plugin.getConfig().getString("license.public-key", ""),
@@ -39,9 +39,6 @@ public final class PremiumEditionFeatures extends EditionFeatures {
             this.licenseActive = true;
             this.licenseStatus = "Valid for " + verification.licensee()
                     + " (expires: " + verification.expiry() + ").";
-        } else if (!licenseRequired) {
-            this.licenseActive = true;
-            this.licenseStatus = "Developer mode: license enforcement is disabled. " + verification.reason();
         } else {
             this.licenseActive = false;
             this.licenseStatus = verification.reason();

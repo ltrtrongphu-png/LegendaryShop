@@ -42,7 +42,6 @@ Premium deliberately does not include daily spending caps, per-item purchase lim
 Premium license configuration:
 \`\`\`yaml
 license:
-  required: true
   public-key: "YOUR_ED25519_PUBLIC_KEY"
   token: "SIGNED_LICENSE_TOKEN"
 \`\`\`
