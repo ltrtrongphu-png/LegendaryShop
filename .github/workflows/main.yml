@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: \${{ matrix.edition }} — Spigot API \${{ matrix.minecraft-api-version }}
+    name: ${{ matrix.edition }} — Spigot API ${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -31,10 +31,10 @@ jobs:
           cache: maven
       - name: Build and test Standard edition
         if: matrix.edition == 'standard'
-        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
       - name: Build, test and obfuscate Premium edition
         if: matrix.edition == 'premium'
-        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=\${{ matrix.minecraft-api-version }}
+        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
       - name: Verify Premium protected archive
         if: matrix.edition == 'premium'
         run: |
@@ -45,13 +45,13 @@ jobs:
         if: matrix.edition == 'standard'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Standard-\${{ matrix.minecraft-api-version }}
+          name: LegendaryShop-Standard-${{ matrix.minecraft-api-version }}
           path: target/LegendaryShop-1.0.0.jar
           if-no-files-found: error
       - name: Upload Premium protected artifact
         if: matrix.edition == 'premium'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Premium-\${{ matrix.minecraft-api-version }}
+          name: LegendaryShop-Premium-${{ matrix.minecraft-api-version }}
           path: target/LegendaryShop-Pre1.0.0-protected.jar
           if-no-files-found: error

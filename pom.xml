@@ -6,7 +6,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>LegendaryShop</artifactId>
-    <version>\${revision}</version>
+    <version>${revision}</version>
     <packaging>jar</packaging>
     <name>LegendaryShop</name>
     <description>Configurable Minecraft GUI shop, selling and currency integrations.</description>
@@ -41,7 +41,7 @@
         <dependency>
             <groupId>org.spigotmc</groupId>
             <artifactId>spigot-api</artifactId>
-            <version>\${minecraft.api.version}-R0.1-SNAPSHOT</version>
+            <version>${minecraft.api.version}-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -59,13 +59,13 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>\${junit.version}</version>
+            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-        <finalName>\${artifact.final.name}</finalName>
+        <finalName>${artifact.final.name}</finalName>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -90,7 +90,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <release>\${maven.compiler.release}</release>
+                    <release>${maven.compiler.release}</release>
                 </configuration>
             </plugin>
             <plugin>
@@ -138,7 +138,7 @@
             <properties>
                 <revision>Pre1.0.0</revision>
                 <edition>PREMIUM</edition>
-                <plugin.display.name>LegendaryShop Premium</plugin.display.name>
+                <plugin.display.name>LegendaryShop</plugin.display.name>
                 <artifact.final.name>LegendaryShop-Pre1.0.0</artifact.final.name>
             </properties>
             <build>
@@ -160,12 +160,12 @@
                             <proguardVersion>7.10</proguardVersion>
                             <obfuscate>true</obfuscate>
                             <includeDependency>true</includeDependency>
-                            <injar>\${project.build.finalName}.jar</injar>
-                            <outjar>\${project.build.finalName}-protected.jar</outjar>
-                            <outputDirectory>\${project.build.directory}</outputDirectory>
-                            <proguardInclude>\${project.basedir}/proguard-premium.pro</proguardInclude>
+                            <injar>${project.build.finalName}.jar</injar>
+                            <outjar>${project.build.finalName}-protected.jar</outjar>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                            <proguardInclude>${project.basedir}/proguard-premium.pro</proguardInclude>
                             <libs>
-                                <lib>\${java.home}/jmods/java.base.jmod(!**.jar;!module-info.class)</lib>
+                                <lib>${java.home}/jmods/java.base.jmod(!**.jar;!module-info.class)</lib>
                             </libs>
                         </configuration>
                     </plugin>

@@ -1,5 +1,5 @@
-name: \${plugin.display.name}
-version: '\${project.version}'
+name: ${plugin.display.name}
+version: '${project.version}'
 main: com.example.legendaryshop.LegendaryShop
 api-version: '1.21'
 author: LegendaryShop Project

@@ -5,7 +5,7 @@ LegendaryShop is distributed as two separate Minecraft plugin builds from one ma
 | Build | Plugin name | Version | Maven command | Output |
 |---|---|---|---|---|
 | Standard | LegendaryShop | 1.0.0 | \`mvn -B clean verify -Pstandard\` | \`target/LegendaryShop-1.0.0.jar\` |
-| Premium | LegendaryShop Premium | Pre1.0.0 | \`mvn -B clean verify -Ppremium\` | \`target/LegendaryShop-Pre1.0.0-protected.jar\` |
+| Premium | LegendaryShop | Pre1.0.0 | \`mvn -B clean verify -Ppremium\` | \`target/LegendaryShop-Pre1.0.0-protected.jar\` |
 
 ## Shared foundation
 
