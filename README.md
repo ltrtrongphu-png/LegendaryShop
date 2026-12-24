@@ -30,7 +30,7 @@ Premium includes everything in Standard, plus:
 - Item and category performance reports, including the five most purchased items and highest-activity customers.
 - Per-player purchase and sell reports through \`/lsadmin analytics [player]\`.
 - Signed Ed25519 license verification; Premium refuses to start if required licensing is invalid.
-- Premium bytecode obfuscation in the protected distribution artifact.
+- Premium bytecode obfuscation in the `LegendaryShop-Pre1.0.0.jar` distribution artifact.
 
 Premium commands:
 - \`/lsadmin analytics\` — global server report.
@@ -91,7 +91,7 @@ The plugin can start without optional integrations. Related shop functions stay 
 
 ## Verification
 
-GitHub Actions builds and tests both editions against Spigot API snapshots 1.21, 1.21.1, 1.21.4 and 1.21.11 with Java 21. The Premium job also creates an obfuscated protected JAR and checks that the required plugin resources remain in it.
+GitHub Actions compiles and tests both editions against Spigot API snapshots 1.21, 1.21.1, 1.21.4 and 1.21.11 with Java 21. It publishes exactly two distribution JARs per successful workflow run: `LegendaryShop-1.0.0.jar` and `LegendaryShop-Pre1.0.0.jar`. Both distribution JARs are built once against the Spigot API 1.21 baseline; the other matrix jobs are compatibility checks only and do not publish duplicate version-specific JARs. The Premium distribution file is the ProGuard-obfuscated output renamed to the requested stable filename.
 
 CI compilation and unit tests do not replace a live runtime smoke test on each server distribution. Before production release, test both JARs on a staging server with the exact Vault economy, XShards and SmartSpawner versions in use.
 

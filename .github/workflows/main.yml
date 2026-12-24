@@ -41,17 +41,40 @@ jobs:
           test -s target/LegendaryShop-Pre1.0.0-protected.jar
           jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^plugin.yml$'
           jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^edition.properties$'
-      - name: Upload Standard artifact
+      - name: Verify Standard edition package
         if: matrix.edition == 'standard'
+        run: |
+          test -s target/LegendaryShop-1.0.0.jar
+          jar tf target/LegendaryShop-1.0.0.jar | grep -q '^plugin.yml
+
+          jar tf target/LegendaryShop-1.0.0.jar | grep -q '^edition.properties
+
+          unzip -p target/LegendaryShop-1.0.0.jar edition.properties | grep -qx 'edition=STANDARD'
+          if jar tf target/LegendaryShop-1.0.0.jar | grep -q '^com/example/legendaryshop/premium/'; then
+            echo "Standard package must not contain Premium implementation classes."
+            exit 1
+          fi
+      - name: Prepare single Premium distribution JAR
+        if: matrix.edition == 'premium' && matrix.minecraft-api-version == '1.21'
+        run: |
+          cp target/LegendaryShop-Pre1.0.0-protected.jar target/LegendaryShop-Pre1.0.0.jar
+          test -s target/LegendaryShop-Pre1.0.0.jar
+          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -q '^plugin.yml
+
+          jar tf target/LegendaryShop-Pre1.0.0.jar | grep -q '^edition.properties
+
+          unzip -p target/LegendaryShop-Pre1.0.0.jar edition.properties | grep -qx 'edition=PREMIUM'
+      - name: Upload Standard JAR (single universal build)
+        if: matrix.edition == 'standard' && matrix.minecraft-api-version == '1.21'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Standard-${{ matrix.minecraft-api-version }}
+          name: LegendaryShop-Standard
           path: target/LegendaryShop-1.0.0.jar
           if-no-files-found: error
-      - name: Upload Premium protected artifact
-        if: matrix.edition == 'premium'
+      - name: Upload Premium JAR (single universal build)
+        if: matrix.edition == 'premium' && matrix.minecraft-api-version == '1.21'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Premium-${{ matrix.minecraft-api-version }}
-          path: target/LegendaryShop-Pre1.0.0-protected.jar
+          name: LegendaryShop-Premium
+          path: target/LegendaryShop-Pre1.0.0.jar
           if-no-files-found: error
