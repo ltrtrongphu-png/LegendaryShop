@@ -19,13 +19,24 @@ public class BuyGUI {
 
     public void open(Player player, PurchaseContext context, int initialQuantity) {
         plugin.getShopManager().setPurchaseContext(player, context);
-        plugin.getShopManager().setQuantity(player, Math.max(1, initialQuantity));
+        plugin.getShopManager().setQuantity(player,
+                Math.max(1, Math.min(initialQuantity, maxQuantity(context))));
         render(player);
     }
 
     public void updateQuantity(Player player, int newQuantity) {
-        plugin.getShopManager().setQuantity(player, newQuantity);
+        PurchaseContext context = plugin.getShopManager().getPurchaseContext(player);
+        if (context == null) return;
+        plugin.getShopManager().setQuantity(player,
+                Math.max(1, Math.min(newQuantity, maxQuantity(context))));
         render(player);
+    }
+
+    private int maxQuantity(PurchaseContext context) {
+        int maxStack = context.getDisplayMaterial().getMaxStackSize();
+        if (maxStack <= 0) maxStack = 64;
+        int configuredLimit = plugin.getConfig().getInt("security.max-quantity-per-purchase", 64);
+        return Math.max(1, Math.min(maxStack, configuredLimit));
     }
 
     private void render(Player player) {
@@ -42,10 +53,7 @@ public class BuyGUI {
             inv.setItem(i, filler);
         }
 
-        int maxStack = context.getDisplayMaterial().getMaxStackSize();
-        if (maxStack <= 0) maxStack = 64;
-        maxStack = Math.max(1, Math.min(maxStack,
-                plugin.getConfig().getInt("security.max-quantity-per-purchase", 64)));
+        int maxStack = maxQuantity(context);
 
         // Cac nut dieu chinh so luong (chi hien neu item stack duoc > 1, vd spawner/tripwire cung stack 64 nen van cho dieu chinh)
         inv.setItem(9, GuiUtil.item(Material.LIME_DYE, "&a1", "&7Dat so luong = 1"));

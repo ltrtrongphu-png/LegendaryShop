@@ -61,7 +61,7 @@ public final class SellCommand implements CommandExecutor {
             return true;
         }
 
-        player.getInventory().setItemInMainHand(null);
+        player.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
         player.sendMessage(plugin.sellMsg("sold-hand")
                 .replace("%amount%", String.valueOf(amount))
                 .replace("%item%", GuiUtil.properCase(material.name()))
