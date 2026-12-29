@@ -364,7 +364,7 @@ public class InventoryClickListener implements Listener {
                     }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
                 }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
             } else {
-                deliverItems(player, deliverable);
+                deliverItems(player, itemToDeliver);
                 finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, true);
             }
         }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
