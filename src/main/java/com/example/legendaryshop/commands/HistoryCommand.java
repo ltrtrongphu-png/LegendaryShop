@@ -25,8 +25,7 @@ public final class HistoryCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.RED + "Players use /history. Admins can use /ashopadmin history.");
             return true;
         }
-        if (!player.hasPermission("aetherisshop.history")
-                && !player.hasPermission("legendaryshop.use")) {
+        if (!player.hasPermission("aetherisshop.history")) {
             player.sendMessage(ChatColor.RED + "You do not have permission to view shop history.");
             return true;
         }
