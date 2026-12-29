@@ -31,7 +31,8 @@ public final class FoliaSchedulerBridge {
 
     public void runGlobal(Runnable action) {
         if (!regionSchedulersAvailable) {
-            action.run();
+            if (Bukkit.isPrimaryThread()) action.run();
+            else Bukkit.getScheduler().runTask(plugin, action);
             return;
         }
         try {
@@ -48,7 +49,8 @@ public final class FoliaSchedulerBridge {
 
     public void runForPlayer(Player player, Runnable action, Runnable retired) {
         if (!regionSchedulersAvailable) {
-            action.run();
+            if (Bukkit.isPrimaryThread()) action.run();
+            else Bukkit.getScheduler().runTask(plugin, action);
             return;
         }
         try {

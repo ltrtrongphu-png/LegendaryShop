@@ -15,7 +15,7 @@ commands:
     aliases: [ashop, aetherisshop, legendaryshop, lshop]
   aetherisshopadmin:
     description: Manage AetherisShop.
-    usage: /aetherisshopadmin <reload|status|analytics|license|help>
+    usage: /aetherisshopadmin <reload|status|analytics|history|help>
     aliases: [ashopadmin, asadmin, lsadmin, legendaryshopadmin]
   sell:
     description: Sell the item in your main hand.
@@ -23,6 +23,10 @@ commands:
   sellall:
     description: Sell all configured items in storage.
     usage: /<command>
+  history:
+    description: View your recent shop purchases and sales.
+    usage: /<command> [all|buy|sell] [page]
+    aliases: [shophistory, buyhistory, sellhistory]
   sellgui:
     description: Open the drag-and-drop sell menu.
     usage: /<command>

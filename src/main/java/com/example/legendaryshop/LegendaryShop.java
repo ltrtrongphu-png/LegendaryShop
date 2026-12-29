@@ -10,7 +10,6 @@ import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
 import com.example.legendaryshop.listeners.ShopSessionListener;
-import com.example.legendaryshop.licensing.AetherisLicenseManager;
 import com.example.legendaryshop.managers.EconomyManager;
 import com.example.legendaryshop.managers.SellManager;
 import com.example.legendaryshop.managers.ShardsManager;
@@ -39,7 +38,6 @@ public final class LegendaryShop extends JavaPlugin {
     private ActionProtectionManager protectionManager;
     private TransactionAuditManager auditManager;
     private ShopAnalyticsManager analyticsManager;
-    private AetherisLicenseManager licenseManager;
     private FoliaSchedulerBridge schedulerBridge;
 
     @Override
@@ -47,21 +45,6 @@ public final class LegendaryShop extends JavaPlugin {
         instance = this;
         migrateLegacyDataFolder();
         saveDefaultConfig();
-
-        try {
-            licenseManager = new AetherisLicenseManager(this);
-        } catch (RuntimeException exception) {
-            getLogger().severe("Could not initialize the AetherisShop license: " + exception.getMessage());
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
-        getLogger().info("AetherisShop installation fingerprint: " + licenseManager.getFingerprint());
-        if (!licenseManager.isValid()) {
-            getLogger().severe("AetherisShop license validation failed: " + licenseManager.getStatus());
-            getLogger().severe("AetherisShop will not enable until a valid signed license is configured.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
 
         schedulerBridge = new FoliaSchedulerBridge(this);
         protectionManager = new ActionProtectionManager(this);
@@ -85,7 +68,7 @@ public final class LegendaryShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
         getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 
-        getLogger().info("AetherisShop v" + getDescription().getVersion() + " enabled.");
+        getLogger().info("AetherisShop v" + getDescription().getVersion() + " enabled. No license or activation file is required.");
         if (!economyManager.isAvailable()) getLogger().warning("Vault/economy provider unavailable; money transactions are disabled.");
         if (!shardsManager.isAvailable()) getLogger().warning("XShards is not enabled; the Shards shop is unavailable.");
         if (shardsManager.isAvailable() && !shardsManager.isBalanceCheckAvailable()
@@ -151,18 +134,6 @@ public final class LegendaryShop extends JavaPlugin {
 
     public void reloadPluginConfiguration() {
         reloadConfig();
-        try {
-            licenseManager = new AetherisLicenseManager(this);
-        } catch (RuntimeException exception) {
-            getLogger().severe("Could not revalidate the AetherisShop license: " + exception.getMessage());
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
-        if (!licenseManager.isValid()) {
-            getLogger().severe("The AetherisShop license is no longer valid: " + licenseManager.getStatus());
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
         if (economyManager != null) economyManager.reload();
         if (shardsManager != null) shardsManager.reload();
         if (sellManager != null) sellManager.load();
@@ -188,7 +159,6 @@ public final class LegendaryShop extends JavaPlugin {
     public ActionProtectionManager getProtectionManager() { return protectionManager; }
     public TransactionAuditManager getAuditManager() { return auditManager; }
     public ShopAnalyticsManager getAnalyticsManager() { return analyticsManager; }
-    public AetherisLicenseManager getLicenseManager() { return licenseManager; }
     public FoliaSchedulerBridge getSchedulerBridge() { return schedulerBridge; }
 
     public String msg(String path) {

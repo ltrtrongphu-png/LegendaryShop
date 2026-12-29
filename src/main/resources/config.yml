@@ -879,6 +879,11 @@ sell:
     YELLOW_STAINED_GLASS_PANE: 0.5
     YELLOW_TERRACOTTA: 1.0
     YELLOW_WOOL: 1.0
+ 
+# Persistent player purchase and sale history.
+history:
+  enabled: true
+  page-size: 8
 
 # Safety and transaction settings (optional integrations remain backwards compatible).
 security:
@@ -894,10 +899,3 @@ security:
   action-cooldown-ms: 500
   max-actions-per-minute: 30
   audit-log-enabled: true
-
-# AetherisShop license settings. The signed token is verified at startup, not per transaction.
-# Keep the Ed25519 private key offline. Never place it in this config or in the JAR.
-license:
-  public-key: ""
-  token: ""
-

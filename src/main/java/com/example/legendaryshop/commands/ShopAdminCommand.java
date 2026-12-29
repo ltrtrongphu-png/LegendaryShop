@@ -25,7 +25,7 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.YELLOW + "/ashopadmin reload " + ChatColor.GRAY + "- reload configuration and providers");
             sender.sendMessage(ChatColor.YELLOW + "/ashopadmin status " + ChatColor.GRAY + "- integration diagnostics");
             sender.sendMessage(ChatColor.YELLOW + "/ashopadmin analytics [player] " + ChatColor.GRAY + "- economy and player reports");
-            sender.sendMessage(ChatColor.YELLOW + "/ashopadmin license " + ChatColor.GRAY + "- license status");
+            sender.sendMessage(ChatColor.YELLOW + "/ashopadmin history [player] [page] " + ChatColor.GRAY + "- view buy/sell history");
             return true;
         }
         if (args[0].equalsIgnoreCase("reload")) {
@@ -44,7 +44,6 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
         }
         if (args[0].equalsIgnoreCase("status")) {
             sender.sendMessage(ChatColor.GOLD + "AetherisShop " + plugin.getDescription().getVersion());
-            sendStatus(sender, "License", plugin.getLicenseManager().isValid());
             sendStatus(sender, "Region scheduler support", plugin.getSchedulerBridge().hasRegionSchedulers());
             sendStatus(sender, "Vault economy", plugin.getEconomyManager().isAvailable());
             sendStatus(sender, "XShards", plugin.getShardsManager().isAvailable());
@@ -59,11 +58,8 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             else plugin.getAnalyticsManager().sendAnalytics(sender);
             return true;
         }
-        if (args[0].equalsIgnoreCase("license")) {
-            sender.sendMessage(ChatColor.GOLD + "AetherisShop license");
-            sender.sendMessage((plugin.getLicenseManager().isValid() ? ChatColor.GREEN : ChatColor.RED)
-                    + plugin.getLicenseManager().getStatus());
-            sender.sendMessage(ChatColor.GRAY + "Installation fingerprint: " + plugin.getLicenseManager().getFingerprint());
+        if (args[0].equalsIgnoreCase("history")) {
+            handleHistory(sender, args);
             return true;
         }
         sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ashopadmin help.");
@@ -76,8 +72,52 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("help", "reload", "status", "analytics", "license").stream()
+        return List.of("help", "reload", "status", "analytics", "history").stream()
                 .filter(value -> value.startsWith(prefix)).toList();
+    }
+
+    private void handleHistory(CommandSender sender, String[] args) {
+        String playerName = null;
+        String filter = "ALL";
+        int page = 1;
+        if (args.length >= 2) {
+            if (isHistoryFilter(args[1])) {
+                filter = args[1].toUpperCase(Locale.ROOT);
+                if (args.length >= 3) page = parsePage(args[2]);
+            } else {
+                playerName = args[1];
+                if (args.length >= 3 && isHistoryFilter(args[2])) {
+                    filter = args[2].toUpperCase(Locale.ROOT);
+                    if (args.length >= 4) page = parsePage(args[3]);
+                } else if (args.length >= 3) {
+                    page = parsePage(args[2]);
+                }
+            }
+        }
+
+        final String selectedPlayer = playerName;
+        final String selectedFilter = filter;
+        final int selectedPage = page;
+        plugin.getAuditManager().queryHistory(null, selectedPlayer, selectedFilter, selectedPage, result -> {
+            Runnable output = () -> com.example.legendaryshop.history.HistoryFormatter.send(sender, result);
+            if (sender instanceof org.bukkit.entity.Player player) {
+                plugin.getSchedulerBridge().runForPlayer(player, output, () -> { });
+            } else {
+                plugin.getSchedulerBridge().runGlobal(output);
+            }
+        });
+    }
+
+    private boolean isHistoryFilter(String value) {
+        return value.equalsIgnoreCase("all") || value.equalsIgnoreCase("buy") || value.equalsIgnoreCase("sell");
+    }
+
+    private int parsePage(String raw) {
+        try {
+            return Math.max(1, Integer.parseInt(raw));
+        } catch (NumberFormatException ignored) {
+            return 1;
+        }
     }
 
     private void sendStatus(CommandSender sender, String name, boolean available) {
