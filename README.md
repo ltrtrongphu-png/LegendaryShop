@@ -67,7 +67,7 @@ The token is verified once at startup and when an administrator reloads the plug
 
 ### Migration from LegendaryShop
 
-On first start, AetherisShop copies the old LegendaryShop/config.yml, analytics file and transaction log into the new data folder when the corresponding new file does not already exist. Back up plugins/LegendaryShop before upgrading. The new product identifier and installation fingerprint format require a newly signed AetherisShop token.
+On first start, AetherisShop copies the old LegendaryShop/config.yml, analytics file and transaction log into the new data folder when the corresponding new file does not already exist. When the legacy config is copied, its main GUI title is changed to AetherisShop and the old default quantity ceiling of 64 is raised to 2,304; existing category names, prices and other custom settings are preserved. Back up plugins/LegendaryShop before upgrading. The new product identifier and installation fingerprint format require a newly signed AetherisShop token.
 
 ## Integrations
 

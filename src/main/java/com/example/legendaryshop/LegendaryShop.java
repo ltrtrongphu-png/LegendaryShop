@@ -20,6 +20,7 @@ import com.example.legendaryshop.security.ActionProtectionManager;
 import com.example.legendaryshop.security.TransactionAuditManager;
 import com.example.legendaryshop.scheduler.FoliaSchedulerBridge;
 import org.bukkit.ChatColor;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -102,7 +103,18 @@ public final class LegendaryShop extends JavaPlugin {
         if (!Files.isDirectory(oldFolder) || oldFolder.equals(newFolder)) return;
         try {
             Files.createDirectories(newFolder);
-            copyIfMissing(oldFolder.resolve("config.yml"), newFolder.resolve("config.yml"));
+            Path oldConfig = oldFolder.resolve("config.yml");
+            Path newConfig = newFolder.resolve("config.yml");
+            boolean copiedLegacyConfig = Files.notExists(newConfig) && Files.exists(oldConfig);
+            copyIfMissing(oldConfig, newConfig);
+            if (copiedLegacyConfig) {
+                YamlConfiguration migrated = YamlConfiguration.loadConfiguration(newConfig.toFile());
+                migrated.set("gui.main-shop-title", "&x&0&0&d&d&f&fAetherisShop");
+                if (migrated.getInt("security.max-quantity-per-purchase", 64) == 64) {
+                    migrated.set("security.max-quantity-per-purchase", 2304);
+                }
+                migrated.save(newConfig.toFile());
+            }
             copyIfMissing(oldFolder.resolve("premium-data.yml"), newFolder.resolve("analytics.yml"));
             Path oldLog = oldFolder.resolve("logs").resolve("transactions.csv");
             Path newLog = newFolder.resolve("logs").resolve("transactions.csv");
