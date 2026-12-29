@@ -6,9 +6,13 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+
+import java.util.List;
+import java.util.Locale;
 import org.bukkit.entity.Player;
 
-public final class HistoryCommand implements CommandExecutor {
+public final class HistoryCommand implements CommandExecutor, TabCompleter {
     private final LegendaryShop plugin;
 
     public HistoryCommand(LegendaryShop plugin) {
@@ -27,11 +31,12 @@ public final class HistoryCommand implements CommandExecutor {
             return true;
         }
 
-        String filter = "ALL";
+        String filter = label.equalsIgnoreCase("buyhistory") ? "BUY"
+                : label.equalsIgnoreCase("sellhistory") ? "SELL" : "ALL";
         int page = 1;
         if (args.length > 0) {
             if (isFilter(args[0])) {
-                filter = args[0].toUpperCase(java.util.Locale.ROOT);
+                filter = args[0].toUpperCase(Locale.ROOT);
                 if (args.length > 1) page = parsePage(args[1]);
             } else {
                 page = parsePage(args[0]);
@@ -44,6 +49,17 @@ public final class HistoryCommand implements CommandExecutor {
                 result -> plugin.getSchedulerBridge().runForPlayer(player,
                         () -> HistoryFormatter.send(player, result), () -> { }));
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            return List.of("all", "buy", "sell").stream()
+                    .filter(value -> value.startsWith(prefix)).toList();
+        }
+        if (args.length == 2 && isFilter(args[0])) return List.of("1", "2", "3", "4", "5");
+        return List.of();
     }
 
     private boolean isFilter(String value) {
