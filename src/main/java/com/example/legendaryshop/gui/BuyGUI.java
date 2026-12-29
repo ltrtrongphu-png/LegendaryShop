@@ -35,10 +35,8 @@ public class BuyGUI {
     }
 
     private int maxQuantity(PurchaseContext context) {
-        int maxStack = context.getDisplayMaterial().getMaxStackSize();
-        if (maxStack <= 0) maxStack = 64;
-        int configuredLimit = plugin.getConfig().getInt("security.max-quantity-per-purchase", 64);
-        return Math.max(1, Math.min(maxStack, configuredLimit));
+        int configuredLimit = plugin.getConfig().getInt("security.max-quantity-per-purchase", 2304);
+        return Math.max(1, Math.min(2304, configuredLimit));
     }
 
     private void render(Player player) {
@@ -62,7 +60,7 @@ public class BuyGUI {
         inv.setItem(10, GuiUtil.item(Material.RED_DYE, "&c-10", "&7Giam 10"));
         inv.setItem(11, GuiUtil.item(Material.RED_DYE, "&c-1", "&7Giam 1"));
 
-        double unitPrice = plugin.getEditionFeatures().getUnitPrice(player, context);
+        double unitPrice = context.getPrice();
         double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(unitPrice, quantity);
         String currencyLabel = Double.isFinite(totalPrice)
                 ? (context.getCurrency() == CurrencyType.MONEY

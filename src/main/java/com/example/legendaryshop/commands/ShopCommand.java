@@ -22,7 +22,7 @@ public class ShopCommand implements CommandExecutor {
             sender.sendMessage("Lenh nay chi danh cho nguoi choi.");
             return true;
         }
-        if (!player.hasPermission("legendaryshop.use")) {
+        if (!(player.hasPermission("aetherisshop.use") || player.hasPermission("legendaryshop.use"))) {
             player.sendMessage(ChatColor.RED + "Ban khong co quyen dung lenh nay.");
             return true;
         }

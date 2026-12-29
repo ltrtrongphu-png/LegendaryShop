@@ -883,7 +883,7 @@ sell:
 # Safety and transaction settings (optional integrations remain backwards compatible).
 security:
   # Maximum quantity selectable in one purchase GUI transaction.
-  max-quantity-per-purchase: 64
+  max-quantity-per-purchase: 2304
 
   # Shards purchases fail closed if the balance cannot be read or a withdrawal
   # cannot be verified. Enable only if your XShards setup cannot expose a balance.
