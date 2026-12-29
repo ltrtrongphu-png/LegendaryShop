@@ -297,6 +297,7 @@ public class InventoryClickListener implements Listener {
             }
         }
 
+        final ItemStack itemToDeliver = deliverable;
         boolean asynchronous = context.getCurrency() == CurrencyType.SHARDS || context.isSpawner();
         if (asynchronous && !plugin.getProtectionManager().beginTransaction(player)) {
             player.sendMessage(ChatColor.RED + "A shop transaction is already being processed.");
@@ -332,7 +333,7 @@ public class InventoryClickListener implements Listener {
                     finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, true);
                 }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
             } else {
-                deliverItems(player, deliverable);
+                deliverItems(player, itemToDeliver);
                 finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, false);
             }
             return;
