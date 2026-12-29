@@ -63,6 +63,7 @@ public final class LegendaryShop extends JavaPlugin {
         getCommand("sell").setExecutor(new SellCommand(this));
         getCommand("sellall").setExecutor(new SellAllCommand(this));
         getCommand("sellgui").setExecutor(new SellGuiCommand(this));
+        getCommand("history").setExecutor(new com.example.legendaryshop.commands.HistoryCommand(this));
 
         getServer().getPluginManager().registerEvents(new InventoryClickListener(this), this);
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);

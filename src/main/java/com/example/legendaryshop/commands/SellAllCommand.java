@@ -46,6 +46,7 @@ public final class SellAllCommand implements CommandExecutor {
         ItemStack[] updatedContents = contents.clone();
         double total = 0.0;
         int stacksSold = 0;
+        int itemsSold = 0;
 
         for (int slot = 0; slot < contents.length; slot++) {
             ItemStack item = contents[slot];
@@ -58,6 +59,7 @@ public final class SellAllCommand implements CommandExecutor {
                 return true;
             }
             stacksSold++;
+            itemsSold += item.getAmount();
             updatedContents[slot] = null;
         }
 
@@ -72,8 +74,8 @@ public final class SellAllCommand implements CommandExecutor {
         }
 
         inventory.setStorageContents(updatedContents);
-        plugin.getAnalyticsManager().recordSale(player, "sell-all", stacksSold, total);
-        plugin.getAuditManager().record("SELL_ALL", player, "sell-all", stacksSold, "MONEY", total);
+        plugin.getAnalyticsManager().recordSale(player, "sell-all", itemsSold, total);
+        plugin.getAuditManager().record("SELL_ALL", player, "sell-all", itemsSold, "MONEY", total);
         player.sendMessage(plugin.sellMsg("sold-all")
                 .replace("%count%", String.valueOf(stacksSold))
                 .replace("%price%", formatNumber(total)));

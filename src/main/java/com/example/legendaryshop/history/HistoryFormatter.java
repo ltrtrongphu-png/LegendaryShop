@@ -31,7 +31,6 @@ public final class HistoryFormatter {
             boolean purchase = entry.event().equalsIgnoreCase("PURCHASE");
             String type = purchase ? ChatColor.GREEN + "BUY" : ChatColor.GOLD + "SELL";
             String item = entry.item().replace('_', ' ').replace('-', ' ');
-            String currency = entry.currency().equalsIgnoreCase("MONEY") ? "$" : " Shards";
             String total = entry.currency().equalsIgnoreCase("MONEY")
                     ? "$" + formatNumber(entry.total())
                     : formatNumber(entry.total()) + " Shards";

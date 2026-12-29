@@ -124,9 +124,9 @@ public final class TransactionAuditManager {
                 int from = Math.min(total, (safePage - 1) * pageSize);
                 int to = Math.min(total, from + pageSize);
                 List<HistoryEntry> slice = List.copyOf(entries.subList(from, to));
-                String displayName = slice.isEmpty()
-                        ? (playerName == null ? "All players" : playerName)
-                        : slice.get(0).playerName();
+                String displayName = playerId == null && playerName == null
+                        ? "All players"
+                        : (slice.isEmpty() ? playerName : slice.get(0).playerName());
                 callback.accept(new HistoryPage(slice, safePage, pageCount, total, displayName, normalizedFilter));
             });
         } catch (RuntimeException exception) {
