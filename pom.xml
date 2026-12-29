@@ -130,7 +130,7 @@
                     <proguardVersion>7.10.0</proguardVersion>
                     <obfuscate>true</obfuscate>
                     <includeDependency>true</includeDependency>
-                    <injar>${project.build.directory}/${project.build.finalName}.jar</injar>
+                    <injar>${project.build.finalName}.jar</injar>
                     <outjar>AetherisShop-1.0.0.jar</outjar>
                     <outputDirectory>${project.build.directory}</outputDirectory>
                     <proguardInclude>${project.basedir}/proguard-aetheris.pro</proguardInclude>
