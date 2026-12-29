@@ -66,14 +66,24 @@ public final class TransactionAuditManager {
      */
     public void queryHistory(UUID playerId, String playerName, String filter, int requestedPage,
                              Consumer<HistoryPage> callback) {
-        if (!plugin.getConfig().getBoolean("history.enabled", true)) {
-            callback.accept(new HistoryPage(List.of(), 1, 1, 0, playerName, normalizeFilter(filter)));
-            return;
-        }
         int pageSize = Math.max(1, Math.min(20,
                 plugin.getConfig().getInt("history.page-size", HISTORY_PAGE_SIZE_DEFAULT)));
-        int page = Math.max(1, requestedPage);
+        queryHistory(playerId, playerName, filter, requestedPage, pageSize, callback);
+    }
+
+    /**
+     * Reads transaction history off-thread. The requested page size is capped to keep
+     * inventory-backed history views within a predictable bound.
+     */
+    public void queryHistory(UUID playerId, String playerName, String filter, int requestedPage,
+                             int requestedPageSize, Consumer<HistoryPage> callback) {
         String normalizedFilter = normalizeFilter(filter);
+        if (!plugin.getConfig().getBoolean("history.enabled", true)) {
+            callback.accept(new HistoryPage(List.of(), 1, 1, 0, playerName, normalizedFilter));
+            return;
+        }
+        int pageSize = Math.max(1, Math.min(28, requestedPageSize));
+        int page = Math.max(1, requestedPage);
         String normalizedName = playerName == null ? null : playerName.toLowerCase(Locale.ROOT);
 
         try {

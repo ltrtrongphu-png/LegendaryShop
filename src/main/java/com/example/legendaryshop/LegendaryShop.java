@@ -7,7 +7,9 @@ import com.example.legendaryshop.commands.SellGuiCommand;
 import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
 import com.example.legendaryshop.gui.GuiUtil;
+import com.example.legendaryshop.gui.HistoryGUI;
 import com.example.legendaryshop.listeners.InventoryClickListener;
+import com.example.legendaryshop.listeners.HistoryGUIListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
 import com.example.legendaryshop.listeners.ShopSessionListener;
 import com.example.legendaryshop.managers.EconomyManager;
@@ -64,12 +66,14 @@ public final class LegendaryShop extends JavaPlugin {
         getCommand("sell").setExecutor(new SellCommand(this));
         getCommand("sellall").setExecutor(new SellAllCommand(this));
         getCommand("sellgui").setExecutor(new SellGuiCommand(this));
+        HistoryGUI historyGUI = new HistoryGUI(this);
         com.example.legendaryshop.commands.HistoryCommand historyCommand =
-                new com.example.legendaryshop.commands.HistoryCommand(this);
+                new com.example.legendaryshop.commands.HistoryCommand(this, historyGUI);
         getCommand("history").setExecutor(historyCommand);
         getCommand("history").setTabCompleter(historyCommand);
 
         getServer().getPluginManager().registerEvents(new InventoryClickListener(this), this);
+        getServer().getPluginManager().registerEvents(new HistoryGUIListener(historyGUI), this);
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
         getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 

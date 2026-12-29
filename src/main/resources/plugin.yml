@@ -25,7 +25,7 @@ commands:
     usage: /<command>
   history:
     description: View your recent shop purchases and sales.
-    usage: /<command> [all|buy|sell] [page]
+    usage: /<command> [gui [all|buy|sell] [page]|all|buy|sell [page]]
     aliases: [shophistory, buyhistory, sellhistory]
   sellgui:
     description: Open the drag-and-drop sell menu.
@@ -40,6 +40,9 @@ permissions:
     default: op
   aetherisshop.sell:
     description: Use /sell, /sellall and /sellgui.
+    default: true
+  aetherisshop.history:
+    description: View personal AetherisShop transaction history.
     default: true
   legendaryshop.use:
     description: Legacy permission node; retained for existing permission setups.
