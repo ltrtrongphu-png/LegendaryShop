@@ -1,6 +1,6 @@
 gui:
   # Title: AETHERIS SHOP (Đã chuyển đổi sang mã Hex chuẩn Bukkit &x&f&f&d&7&0&0...)
-  main-shop-title: "&x&f&f&d&7&0&0ʟ&x&f&f&e&2&0&0ᴇ&x&f&f&e&c&0&0ɢ&x&f&f&f&7&0&0ᴇ&x&f&f&e&c&0&0ɴ&x&f&f&e&2&0&0ᴅ&x&f&f&d&7&0&0ᴀ&x&f&f&a&8&0&0ʀ&x&f&f&7&9&0&0ʏ &6ꜱʜᴏᴘ"
+  main-shop-title: "&x&0&0&d&d&f&fᴀ&x&2&b&c&b&f&fᴇ&x&5&5&b&9&f&fᴛ&x&8&0&a&7&f&fʜ&x&a&a&9&5&f&fᴇ&x&d&5&8&3&f&fʀ&x&f&f&7&0&f&fɪ&x&f&f&9&0&f&fꜱ &6ꜱʜᴏᴘ"
   
   category-title-prefix: "&x&f&f&f&f&f&fꜱ&x&e&c&e&c&e&cʜ&x&d&9&d&9&d&9ᴏ&x&c&6&c&6&c&6ᴘ &8- "
   shard-shop-title: "&x&f&f&f&f&f&fꜱ&x&e&c&e&c&e&cʜ&x&d&9&d&9&d&9ᴏ&x&c&6&c&6&c&6ᴘ &8- &x&f&f&7&7&f&fꜱ&x&e&e&8&2&f&eʜ&x&d&c&8&d&f&dᴀ&x&c&b&9&8&f&cʀ&x&b&9&a&3&f&bᴅ"
@@ -900,3 +900,4 @@ security:
 license:
   public-key: ""
   token: ""
+
