@@ -9,7 +9,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 
 public final class EconomyManager {
     private final LegendaryShop plugin;
-    private Economy economy;
+    private volatile Economy economy;
 
     public EconomyManager(LegendaryShop plugin) {
         this.plugin = plugin;

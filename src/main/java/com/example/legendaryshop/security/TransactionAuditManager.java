@@ -16,14 +16,16 @@ import java.util.concurrent.TimeUnit;
 public final class TransactionAuditManager {
     private static final String HEADER = "timestamp,event,player_uuid,player_name,item,quantity,currency,total";
     private final LegendaryShop plugin;
+    private final Path directory;
     private final ExecutorService writer = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "LegendaryShop-Audit");
+        Thread thread = new Thread(task, "AetherisShop-Audit");
         thread.setDaemon(true);
         return thread;
     });
 
     public TransactionAuditManager(LegendaryShop plugin) {
         this.plugin = plugin;
+        this.directory = plugin.getDataFolder().toPath().resolve("logs");
     }
 
     public void record(String event, Player player, String item, int quantity, String currency, double total) {
@@ -48,7 +50,6 @@ public final class TransactionAuditManager {
     }
 
     private void append(String line) {
-        Path directory = plugin.getDataFolder().toPath().resolve("logs");
         Path file = directory.resolve("transactions.csv");
         try {
             Files.createDirectories(directory);

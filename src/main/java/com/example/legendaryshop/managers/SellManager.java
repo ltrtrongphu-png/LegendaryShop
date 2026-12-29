@@ -9,18 +9,20 @@ import java.util.Map;
 
 public final class SellManager {
     private final LegendaryShop plugin;
-    private final Map<Material, Double> prices = new HashMap<>();
+    private volatile Map<Material, Double> prices = Map.of();
 
     public SellManager(LegendaryShop plugin) {
         this.plugin = plugin;
         load();
     }
 
+    /** Build a complete immutable price snapshot and publish it atomically. */
     public void load() {
-        prices.clear();
+        Map<Material, Double> next = new HashMap<>();
         ConfigurationSection section = plugin.getConfig().getConfigurationSection("sell.prices");
         if (section == null) {
             plugin.getLogger().warning("No sell.prices section was found; selling is disabled until configured.");
+            prices = Map.of();
             return;
         }
         for (String key : section.getKeys(false)) {
@@ -34,8 +36,9 @@ public final class SellManager {
                 plugin.getLogger().warning("Invalid sell price for " + key + "; expected a finite value greater than zero.");
                 continue;
             }
-            prices.put(material, price);
+            next.put(material, price);
         }
+        prices = Map.copyOf(next);
         plugin.getLogger().info("Loaded " + prices.size() + " sell prices.");
     }
 
