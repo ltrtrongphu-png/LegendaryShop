@@ -1,8 +1,9 @@
 package com.example.legendaryshop.managers;
 
 import com.example.legendaryshop.LegendaryShop;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+
+import java.util.function.Consumer;
 
 public final class ShardsManager {
     private final LegendaryShop plugin;
@@ -41,44 +42,65 @@ public final class ShardsManager {
         }
     }
 
-    /**
-     * Removes an integer amount. When PlaceholderAPI is available, the balance must
-     * decrease by the requested amount before the purchase is treated as paid.
-     */
-    public boolean withdraw(Player player, double amount) {
-        if (!isAvailable() || !isPositiveInteger(amount)) return false;
-        long roundedAmount = Math.round(amount);
-        if (!isBalanceCheckAvailable()) {
-            if (!plugin.getConfig().getBoolean("security.allow-unverified-shard-withdrawal", false)) {
-                plugin.getLogger().warning("Blocked XShards purchase for " + player.getName()
-                        + ": balance verification is unavailable. Install PlaceholderAPI or explicitly opt in "
-                        + "to security.allow-unverified-shard-withdrawal.");
-                return false;
+    public void withdrawAsync(Player player, double amount, Consumer<Boolean> callback, Runnable retired) {
+        if (!isAvailable() || !isPositiveInteger(amount)) {
+            callback.accept(false);
+            return;
+        }
+        long rounded = Math.round(amount);
+        boolean verifyBalance = isBalanceCheckAvailable();
+        if (!verifyBalance
+                && !plugin.getConfig().getBoolean("security.allow-unverified-shard-withdrawal", false)) {
+            plugin.getLogger().warning("Blocked XShards purchase for " + player.getName()
+                    + ": balance verification is unavailable.");
+            callback.accept(false);
+            return;
+        }
+
+        double before = verifyBalance ? getBalance(player) : -1.0;
+        if (verifyBalance && (before < 0.0 || before + 0.000001 < rounded)) {
+            callback.accept(false);
+            return;
+        }
+        String command = buildCommand("integrations.xshards.remove-command", player, rounded);
+        if (command == null) {
+            callback.accept(false);
+            return;
+        }
+
+        plugin.getSchedulerBridge().dispatchConsole(player, command, accepted -> {
+            if (!accepted) {
+                callback.accept(false);
+                return;
             }
-            plugin.getLogger().warning("Using unverified XShards withdrawal for " + player.getName()
-                    + "; only command dispatch can be checked.");
-            return runCommand("integrations.xshards.remove-command", player, roundedAmount);
-        }
-
-        double before = getBalance(player);
-        if (before < 0.0 || before + 0.000001 < roundedAmount) return false;
-        if (!runCommand("integrations.xshards.remove-command", player, roundedAmount)) return false;
-
-        double after = getBalance(player);
-        if (after < 0.0 || before - after + 0.000001 < roundedAmount) {
-            plugin.getLogger().severe("XShards withdrawal could not be verified for " + player.getName()
-                    + ". No item was delivered; inspect remove-command and balance-placeholder.");
-            return false;
-        }
-        return true;
+            if (!verifyBalance) {
+                callback.accept(true);
+                return;
+            }
+            double after = getBalance(player);
+            boolean withdrawn = after >= 0.0 && before - after + 0.000001 >= rounded;
+            if (!withdrawn) {
+                plugin.getLogger().severe("XShards withdrawal could not be verified for " + player.getName()
+                        + ". No item was delivered; inspect the command and balance placeholder.");
+            }
+            callback.accept(withdrawn);
+        }, retired);
     }
 
-    public boolean give(Player player, double amount) {
-        if (!isAvailable() || !isPositiveInteger(amount)) return false;
-        return runCommand("integrations.xshards.give-command", player, Math.round(amount));
+    public void giveAsync(Player player, double amount, Consumer<Boolean> callback, Runnable retired) {
+        if (!isAvailable() || !isPositiveInteger(amount)) {
+            callback.accept(false);
+            return;
+        }
+        String command = buildCommand("integrations.xshards.give-command", player, Math.round(amount));
+        if (command == null) {
+            callback.accept(false);
+            return;
+        }
+        plugin.getSchedulerBridge().dispatchConsole(player, command, callback, retired);
     }
 
-    private boolean runCommand(String path, Player player, long amount) {
+    private String buildCommand(String path, Player player, long amount) {
         String template = plugin.getConfig().getString(path);
         if ((template == null || template.isBlank())
                 && path.equals("integrations.xshards.remove-command")
@@ -89,11 +111,9 @@ public final class ShardsManager {
         if (template == null || template.isBlank()
                 || !template.contains("%player%") || !template.contains("%amount%")) {
             plugin.getLogger().severe("Missing or invalid XShards command template: " + path);
-            return false;
+            return null;
         }
-        String command = template.replace("%player%", player.getName())
-                .replace("%amount%", Long.toString(amount));
-        return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+        return template.replace("%player%", player.getName()).replace("%amount%", Long.toString(amount));
     }
 
     private boolean isPositiveInteger(double amount) {

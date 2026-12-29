@@ -3,15 +3,16 @@ package com.example.legendaryshop.managers;
 import com.example.legendaryshop.model.PurchaseContext;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 public final class ShopManager {
-    private final Map<UUID, Integer> quantities = new HashMap<>();
-    private final Map<UUID, PurchaseContext> purchaseContexts = new HashMap<>();
-    private final Map<UUID, Map<String, Integer>> categoryPages = new HashMap<>();
-    private final Map<UUID, Integer> shardPages = new HashMap<>();
+    private final ConcurrentMap<UUID, Integer> quantities = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, PurchaseContext> purchaseContexts = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, ConcurrentMap<String, Integer>> categoryPages = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, Integer> shardPages = new ConcurrentHashMap<>();
 
     public int getQuantity(Player player) {
         return quantities.getOrDefault(player.getUniqueId(), 1);
@@ -30,11 +31,12 @@ public final class ShopManager {
     }
 
     public int getCategoryPage(Player player, String category) {
-        return categoryPages.getOrDefault(player.getUniqueId(), Map.of()).getOrDefault(category, 0);
+        Map<String, Integer> pages = categoryPages.get(player.getUniqueId());
+        return pages == null ? 0 : pages.getOrDefault(category, 0);
     }
 
     public void setCategoryPage(Player player, String category, int page) {
-        categoryPages.computeIfAbsent(player.getUniqueId(), ignored -> new HashMap<>())
+        categoryPages.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>())
                 .put(category, Math.max(0, page));
     }
 
@@ -46,14 +48,12 @@ public final class ShopManager {
         shardPages.put(player.getUniqueId(), Math.max(0, page));
     }
 
-    /** Clears a completed/cancelled purchase while preserving the user's menu page. */
     public void clearPurchase(Player player) {
         UUID id = player.getUniqueId();
         quantities.remove(id);
         purchaseContexts.remove(id);
     }
 
-    /** Clears every bit of session state, for example when the player disconnects. */
     public void clear(Player player) {
         UUID id = player.getUniqueId();
         clearPurchase(player);

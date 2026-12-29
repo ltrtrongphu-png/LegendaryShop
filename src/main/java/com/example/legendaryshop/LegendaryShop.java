@@ -18,6 +18,7 @@ import com.example.legendaryshop.managers.ShopManager;
 import com.example.legendaryshop.managers.SpawnerManager;
 import com.example.legendaryshop.security.ActionProtectionManager;
 import com.example.legendaryshop.security.TransactionAuditManager;
+import com.example.legendaryshop.scheduler.FoliaSchedulerBridge;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -38,6 +39,7 @@ public final class LegendaryShop extends JavaPlugin {
     private TransactionAuditManager auditManager;
     private ShopAnalyticsManager analyticsManager;
     private AetherisLicenseManager licenseManager;
+    private FoliaSchedulerBridge schedulerBridge;
 
     @Override
     public void onEnable() {
@@ -60,6 +62,7 @@ public final class LegendaryShop extends JavaPlugin {
             return;
         }
 
+        schedulerBridge = new FoliaSchedulerBridge(this);
         protectionManager = new ActionProtectionManager(this);
         auditManager = new TransactionAuditManager(this);
         analyticsManager = new ShopAnalyticsManager(this);
@@ -174,6 +177,7 @@ public final class LegendaryShop extends JavaPlugin {
     public TransactionAuditManager getAuditManager() { return auditManager; }
     public ShopAnalyticsManager getAnalyticsManager() { return analyticsManager; }
     public AetherisLicenseManager getLicenseManager() { return licenseManager; }
+    public FoliaSchedulerBridge getSchedulerBridge() { return schedulerBridge; }
 
     public String msg(String path) {
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + path, ""));

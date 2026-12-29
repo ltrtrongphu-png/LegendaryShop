@@ -29,13 +29,23 @@ public final class ShopAdminCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args[0].equalsIgnoreCase("reload")) {
-            plugin.reloadPluginConfiguration();
-            sender.sendMessage(ChatColor.GREEN + "AetherisShop configuration and integrations reloaded.");
+            Runnable reload = () -> {
+                plugin.reloadPluginConfiguration();
+                Runnable reply = () -> sender.sendMessage(ChatColor.GREEN
+                        + "AetherisShop configuration and integrations reloaded.");
+                if (sender instanceof org.bukkit.entity.Player player) {
+                    plugin.getSchedulerBridge().runForPlayer(player, reply, () -> { });
+                } else {
+                    reply.run();
+                }
+            };
+            plugin.getSchedulerBridge().runGlobal(reload);
             return true;
         }
         if (args[0].equalsIgnoreCase("status")) {
             sender.sendMessage(ChatColor.GOLD + "AetherisShop " + plugin.getDescription().getVersion());
             sendStatus(sender, "License", plugin.getLicenseManager().isValid());
+            sendStatus(sender, "Region scheduler support", plugin.getSchedulerBridge().hasRegionSchedulers());
             sendStatus(sender, "Vault economy", plugin.getEconomyManager().isAvailable());
             sendStatus(sender, "XShards", plugin.getShardsManager().isAvailable());
             sendStatus(sender, "PlaceholderAPI balance check", plugin.getShardsManager().isBalanceCheckAvailable());

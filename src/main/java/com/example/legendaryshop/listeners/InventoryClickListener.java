@@ -233,10 +233,8 @@ public class InventoryClickListener implements Listener {
 
         int slot = event.getSlot();
         int currentQty = plugin.getShopManager().getQuantity(player);
-        int maxStack = context.getDisplayMaterial().getMaxStackSize();
-        if (maxStack <= 0) maxStack = 64;
-        maxStack = Math.max(1, Math.min(maxStack,
-                plugin.getConfig().getInt("security.max-quantity-per-purchase", 64)));
+        int maxStack = Math.max(1, Math.min(2304,
+                plugin.getConfig().getInt("security.max-quantity-per-purchase", 2304)));
 
         if (slot >= 9 && slot <= 17 && slot != 13 && slot != 12 && slot != 14) {
             int newQty = currentQty;
@@ -273,110 +271,118 @@ public class InventoryClickListener implements Listener {
     }
 
     private void handlePurchase(Player player, PurchaseContext context, int quantity) {
-        double unitPrice = context.getPrice();
-        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(unitPrice, quantity);
+        double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
         String niceName = context.getDisplayName() != null
                 ? ChatColor.stripColor(GuiUtil.colorize(context.getDisplayName()))
                 : GuiUtil.properCase(context.getItemId());
 
-        if (!Double.isFinite(totalPrice)) {
-            plugin.getLogger().warning("Blocked purchase with invalid price for item " + context.getItemId());
-            player.sendMessage(ChatColor.RED + "This shop item has an invalid price. Contact an administrator.");
-            playSound(player, "purchase-unsuccessful");
+        if (!Double.isFinite(totalPrice) || totalPrice <= 0.0) {
+            purchaseFailure(player, "This shop item has an invalid price. Contact an administrator.", false);
             return;
         }
         if (context.isSpawner() && !plugin.getSpawnerManager().isAvailable()) {
-            player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "SmartSpawner"));
-            playSound(player, "purchase-unsuccessful");
+            purchaseFailure(player, plugin.msg("missing-dependency").replace("%plugin%", "SmartSpawner"), false);
             return;
         }
 
         ItemStack deliverable = null;
         if (!context.isSpawner()) {
-            if (context.getCurrency() == CurrencyType.SHARDS && context.getDisplayName() != null) {
-                deliverable = GuiUtil.item(context.getGiveMaterial(), context.getDisplayName());
-            } else {
-                deliverable = new ItemStack(context.getGiveMaterial());
-            }
+            deliverable = context.getCurrency() == CurrencyType.SHARDS && context.getDisplayName() != null
+                    ? GuiUtil.item(context.getGiveMaterial(), context.getDisplayName())
+                    : new ItemStack(context.getGiveMaterial());
             deliverable.setAmount(quantity);
             if (!hasInventorySpace(player, deliverable)) {
-                player.sendMessage(plugin.msg("inventory-full"));
-                playSound(player, "purchase-unsuccessful");
+                purchaseFailure(player, plugin.msg("inventory-full"), false);
                 return;
             }
+        }
+
+        boolean asynchronous = context.getCurrency() == CurrencyType.SHARDS || context.isSpawner();
+        if (asynchronous && !plugin.getProtectionManager().beginTransaction(player)) {
+            player.sendMessage(ChatColor.RED + "A shop transaction is already being processed.");
+            return;
         }
 
         if (context.getCurrency() == CurrencyType.MONEY) {
             EconomyManager economy = plugin.getEconomyManager();
             if (!economy.isAvailable()) {
-                player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "Vault"));
-                playSound(player, "purchase-unsuccessful");
+                purchaseFailure(player, plugin.msg("missing-dependency").replace("%plugin%", "Vault"), asynchronous);
                 return;
             }
             if (!economy.has(player, totalPrice)) {
-                player.sendMessage(plugin.msg("not-enough-money"));
-                playSound(player, "purchase-unsuccessful");
+                purchaseFailure(player, plugin.msg("not-enough-money"), asynchronous);
                 return;
             }
             if (!economy.withdraw(player, totalPrice)) {
-                player.sendMessage(ChatColor.RED + "Payment failed. No item was delivered; please try again.");
-                playSound(player, "purchase-unsuccessful");
+                purchaseFailure(player, "Payment failed. No item was delivered; please try again.", asynchronous);
                 return;
             }
-        } else {
-            ShardsManager shards = plugin.getShardsManager();
-            if (!shards.isAvailable()) {
-                player.sendMessage(plugin.msg("missing-dependency").replace("%plugin%", "XShards"));
-                playSound(player, "purchase-unsuccessful");
-                return;
+
+            if (context.isSpawner()) {
+                plugin.getSpawnerManager().giveSpawnerAsync(player, context.getEntityType(), quantity, delivered -> {
+                    if (!delivered) {
+                        boolean refunded = economy.deposit(player, totalPrice);
+                        if (!refunded) plugin.getLogger().severe("Could not refund " + player.getName()
+                                + " after SmartSpawner delivery failed.");
+                        purchaseFailure(player, "Spawner delivery failed. "
+                                + (refunded ? "Your payment was refunded." : "Contact an administrator about the refund."),
+                                true);
+                        return;
+                    }
+                    finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, true);
+                }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
+            } else {
+                deliverItems(player, deliverable);
+                finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, false);
             }
-            boolean checkBalance = plugin.getConfig()
-                    .getBoolean("integrations.xshards.check-balance-before-purchase", true);
-            if (checkBalance && shards.isBalanceCheckAvailable()) {
-                double balance = shards.getBalance(player);
-                if (balance < 0.0) {
-                    player.sendMessage(ChatColor.RED + "Your Shards balance could not be verified. Purchase cancelled.");
-                    playSound(player, "purchase-unsuccessful");
-                    return;
-                }
-                if (balance + 0.000001 < totalPrice) {
-                    player.sendMessage(plugin.msg("not-enough-shards")
-                            .replace("%price%", formatNumber(totalPrice)));
-                    playSound(player, "purchase-unsuccessful");
-                    return;
-                }
-            }
-            if (!shards.withdraw(player, totalPrice)) {
-                player.sendMessage(ChatColor.RED + "Shards payment could not be verified. No item was delivered.");
-                playSound(player, "purchase-unsuccessful");
-                return;
-            }
+            return;
         }
 
-        if (context.isSpawner()) {
-            if (!plugin.getSpawnerManager().giveSpawner(player, context.getEntityType(), quantity)) {
-                if (context.getCurrency() == CurrencyType.SHARDS
-                        && !plugin.getShardsManager().give(player, totalPrice)) {
-                    plugin.getLogger().severe("Could not refund " + player.getName()
-                            + " after SmartSpawner delivery failed.");
-                }
-                player.sendMessage(ChatColor.RED + "Spawner delivery failed. The administrator has been notified.");
-                playSound(player, "purchase-unsuccessful");
+        ShardsManager shards = plugin.getShardsManager();
+        if (!shards.isAvailable()) {
+            purchaseFailure(player, plugin.msg("missing-dependency").replace("%plugin%", "XShards"), true);
+            return;
+        }
+        shards.withdrawAsync(player, totalPrice, paid -> {
+            if (!paid) {
+                purchaseFailure(player, "Shards payment could not be verified. No item was delivered.", true);
                 return;
             }
-        } else {
-            java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(deliverable);
-            for (ItemStack leftover : leftovers.values()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
-                player.sendMessage(ChatColor.YELLOW
-                        + "Remaining items were dropped nearby because inventory space changed during delivery.");
+            if (context.isSpawner()) {
+                plugin.getSpawnerManager().giveSpawnerAsync(player, context.getEntityType(), quantity, delivered -> {
+                    if (delivered) {
+                        finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, true);
+                        return;
+                    }
+                    shards.giveAsync(player, totalPrice, refunded -> {
+                        if (!refunded) plugin.getLogger().severe("Could not refund Shards to " + player.getName()
+                                + " after SmartSpawner delivery failed.");
+                        purchaseFailure(player, "Spawner delivery failed. "
+                                + (refunded ? "Your Shards were refunded." : "Contact an administrator about the refund."),
+                                true);
+                    }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
+                }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
+            } else {
+                deliverItems(player, deliverable);
+                finishSuccessfulPurchase(player, context, quantity, totalPrice, niceName, true);
             }
-        }
+        }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
+    }
 
+    private void deliverItems(Player player, ItemStack deliverable) {
+        java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(deliverable);
+        for (ItemStack leftover : leftovers.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+            player.sendMessage(ChatColor.YELLOW
+                    + "Remaining items were dropped nearby because inventory space changed during delivery.");
+        }
+    }
+
+    private void finishSuccessfulPurchase(Player player, PurchaseContext context, int quantity,
+                                          double totalPrice, String niceName, boolean asynchronous) {
         plugin.getAnalyticsManager().recordPurchase(player, context, quantity, totalPrice);
         plugin.getAuditManager().record("PURCHASE", player, context.getCategory() + ":" + context.getItemId(),
                 quantity, context.getCurrency().name(), totalPrice);
-
         String messagePath = context.getCurrency() == CurrencyType.MONEY
                 ? "purchase-success-money" : "purchase-success-shards";
         player.sendMessage(plugin.msg(messagePath)
@@ -385,6 +391,13 @@ public class InventoryClickListener implements Listener {
                 .replace("%price%", formatNumber(totalPrice)));
         playSound(player, "purchase-successful");
         new BuyGUI(plugin).updateQuantity(player, quantity);
+        if (asynchronous) plugin.getProtectionManager().endTransaction(player.getUniqueId());
+    }
+
+    private void purchaseFailure(Player player, String message, boolean asynchronous) {
+        player.sendMessage(ChatColor.RED + message);
+        playSound(player, "purchase-unsuccessful");
+        if (asynchronous) plugin.getProtectionManager().endTransaction(player.getUniqueId());
     }
 
     // ---------------------------------------------------------------
