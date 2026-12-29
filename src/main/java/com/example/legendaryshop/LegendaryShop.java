@@ -45,6 +45,7 @@ public final class LegendaryShop extends JavaPlugin {
         instance = this;
         migrateLegacyDataFolder();
         saveDefaultConfig();
+        removeLegacyActivationData();
 
         schedulerBridge = new FoliaSchedulerBridge(this);
         protectionManager = new ActionProtectionManager(this);
@@ -78,6 +79,23 @@ public final class LegendaryShop extends JavaPlugin {
         }
         if (!spawnerManager.isAvailable()) getLogger().warning("SmartSpawner is not enabled; spawner delivery is unavailable.");
         validateIntegrationConfig();
+    }
+
+    private void removeLegacyActivationData() {
+        boolean changed = false;
+        if (getConfig().contains("license")) {
+            getConfig().set("license", null);
+            changed = true;
+        }
+        if (changed) {
+            saveConfig();
+            getLogger().info("Removed obsolete activation settings. No license or token is required.");
+        }
+        try {
+            Files.deleteIfExists(getDataFolder().toPath().resolve("installation.id"));
+        } catch (IOException exception) {
+            getLogger().warning("Could not remove the obsolete installation ID: " + exception.getMessage());
+        }
     }
 
     private void migrateLegacyDataFolder() {
