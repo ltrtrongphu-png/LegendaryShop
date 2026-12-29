@@ -1,104 +1,87 @@
-# LegendaryShop — Dual Edition
+# AetherisShop 1.0.0
 
-LegendaryShop is distributed as two separate Minecraft plugin builds from one maintained source tree.
+AetherisShop is a single, unified Minecraft shop plugin. There is no separate Standard edition. Every installation receives the same feature set and the same distributable JAR.
 
-| Build | Plugin name | Version | Maven command | Output |
-|---|---|---|---|---|
-| Standard | LegendaryShop | 1.0.0 | \`mvn -B clean verify -Pstandard\` | \`target/LegendaryShop-1.0.0.jar\` |
-| Premium | LegendaryShop | Pre1.0.0 | \`mvn -B clean verify -Ppremium\` | \`target/LegendaryShop-Pre1.0.0-protected.jar\` |
+## Features
 
-## Shared foundation
+- Configurable category shop, paginated menus and quantity selector.
+- Money purchases through Vault and Shards purchases through XShards.
+- SmartSpawner delivery integration.
+- /sell, /sellall and drag-and-drop /sellgui.
+- Configurable sell prices for a wide range of materials.
+- Persistent economy analytics: purchase/sale volume, most purchased items, categories, customers and per-player reports.
+- Asynchronous CSV transaction audit at plugins/AetherisShop/logs/transactions.csv.
+- Transaction cooldown and rolling action-rate protection.
+- Inventory capacity checks, validated prices, fail-closed Shards verification and payment-before-delivery ordering.
+- Ed25519-signed installation license. The license is checked when the plugin starts; it is not checked, consumed or decremented for individual purchases or sales.
+- Obfuscated distribution artifact.
 
-Both editions include the full shop core: category menus, pagination, quantity selection, money and Shards purchasing, SmartSpawner delivery, /sell, /sellall, /sellgui, Vault response checks, XShards fail-closed verification, configuration validation, and compatibility with Bukkit/Spigot API 1.21.x.
+## Commands
 
-Both editions also include the same protection layer:
-- Purchase and selling action cooldowns with a rolling per-player rate limit.
-- Session cleanup when a player disconnects.
-- Asynchronous CSV audit log for successful purchases and selling transactions.
-- Safe transaction ordering: money is only credited/debited after the economy provider confirms success; item mutation follows successful payment.
+| Command | Description |
+|---|---|
+| /shop | Open the shop |
+| /sell | Sell the item in your main hand |
+| /sellall | Sell all configured items in storage |
+| /sellgui | Open the sell interface |
+| /ashopadmin status | Integration and configuration status |
+| /ashopadmin analytics [player] | Economy and player reports |
+| /ashopadmin license | License status and installation fingerprint |
+| /ashopadmin reload | Reload configuration and revalidate the license |
 
-Audit records are written to \`plugins/LegendaryShop/logs/transactions.csv\`. Keep this file with your server backups; it may contain player identifiers and transaction details.
+Legacy aliases such as /lsadmin and permission nodes legendaryshop.* remain accepted for existing servers.
 
-## Standard edition
+## Supported server software
 
-Standard is the full core product for servers that need a strong configurable shop without Premium administration modules. It retains the previous core integrations and purchase/selling features. Premium implementation classes are excluded from the Standard JAR at packaging time.
-
-## Premium edition
-
-Premium includes everything in Standard, plus:
-- Persistent economy analytics: total purchases, gross Money/Shards volume, sales, payouts and unique buyers.
-- Item and category performance reports, including the five most purchased items and highest-activity customers.
-- Per-player purchase and sell reports through \`/lsadmin analytics [player]\`.
-- Signed Ed25519 license verification; Premium refuses to start if required licensing is invalid.
-- Premium bytecode obfuscation in the protected distribution artifact.
-
-Premium commands:
-- \`/lsadmin analytics\` — global server report.
-- \`/lsadmin analytics [player]\` — individual player report.
-- \`/lsadmin license\` — license diagnostics.
-
-Premium deliberately does not include daily spending caps, per-item purchase limits or permission-based discounts. Shared anti-spam protection remains enabled in both editions.
-
-Premium license configuration:
-\`\`\`yaml
-license:
-  public-key: "YOUR_ED25519_PUBLIC_KEY"
-  token: "SIGNED_LICENSE_TOKEN"
-\`\`\`
-
-### Configure signed licenses before customer distribution
-
-The Premium license verifier uses Ed25519 signatures and performs verification offline. Each token is bound to the target installation fingerprint, derived from the host name, operating-system identity, configured bind address, server port, online-mode setting and absolute plugin data-folder path. No external activation service or network call is made. Moving the server to another host, port or data-folder path requires a newly issued token.
-
-1. Compile the offline helper with Java 21: \`javac tools/license/LicenseTool.java\`.
-2. Generate a key pair: \`java -cp tools/license LicenseTool keygen legendaryshop-private.pem legendaryshop-public.pem\`.
-3. Keep \`legendaryshop-private.pem\` offline, encrypted and outside Git. Never upload or commit it.
-4. Copy the contents of \`legendaryshop-public.pem\` into \`license.public-key\`.
-5. Issue a token: \`java -cp tools/license LicenseTool sign legendaryshop-private.pem "Customer Name" 2027-12-31 license.token\`. Use \`NEVER\` instead of a date only when issuing a perpetual license.
-6. Copy the token string into \`license.token\`, set \`license.required: true\`, and rebuild the Premium artifact.
-
-When \`license.required: false\`, Premium runs in developer mode so the project owner can test the features before configuring a production signing key. This is not a protected customer distribution mode. The token validates product, licensee, expiry and the target server fingerprint. The fingerprint is a practical copy-deterrent, not hardware attestation: a determined host administrator may spoof system identifiers, and a full server migration requires reissuing the license.
-
-## Obfuscation and intellectual property
-
-The Premium CI build uses ProGuard bytecode obfuscation and removes most useful debug metadata. The public plugin entry point, Bukkit event methods and resources are retained so the server can load the plugin correctly.
-
-Obfuscation is a deterrent, not an absolute anti-decompilation guarantee. Java bytecode can still be inspected by a determined analyst. Copyright and licensing terms provide the legal protection; technical hardening only raises the effort required to copy or modify the compiled artifact. Do not publish the private signing key.
-
-This repository is proprietary. Copyright © 2026 LegendaryShop Project. All rights reserved. No permission is granted to copy, modify, redistribute, sublicense or commercially exploit the source or compiled artifacts without prior written permission. Git hosting access is not a license to reuse the code.
-
-## Server compatibility
-
-- Java 21
 - Paper 1.21.x
+- Folia 1.21.x
 - Spigot 1.21.x
 - Purpur 1.21.x
 - Pufferfish 1.21.x
-- Other Bukkit/Spigot-compatible 1.21.x distributions
 
-Folia is not declared as supported. Its region-threaded execution model needs a separate implementation and runtime verification.
+Java 21 is required. Folia support is implemented with region-aware scheduling for console-dispatched XShards and SmartSpawner commands. The economy provider and optional third-party plugins must themselves be safe to call on Folia; verify the exact provider versions on a staging server before production use.
 
-## Optional integrations
+The build tests the source against Spigot API 1.21, 1.21.1, 1.21.4 and 1.21.11. The release workflow publishes one artifact, compiled against the newest API in that matrix. Compile success is not a substitute for live testing on each server fork.
+
+## Build
+
+Run: mvn -B clean verify
+
+Single distributable: target/AetherisShop-1.0.0.jar
+
+The un-obfuscated intermediate JAR is only a build input and is not the distributable.
+
+## License setup
+
+The license uses Ed25519 and binds to a persistent installation ID stored in the plugin data folder. Reboots and ordinary server restarts do not change it. Recreating the plugin data folder creates a new installation ID and requires a reissued token.
+
+1. Compile the helper with Java 21: javac tools/license/LicenseTool.java
+2. Create the signing keys once: java -cp tools/license LicenseTool keygen aetheris-private.pem aetheris-public.pem
+3. Keep aetheris-private.pem offline and outside the repository. Never put it in the plugin JAR or on the Minecraft server.
+4. Put the complete contents of aetheris-public.pem in license.public-key in plugins/AetherisShop/config.yml.
+5. Read the installation fingerprint from the server console, then sign a token:
+   java -cp tools/license LicenseTool sign aetheris-private.pem "Customer Name" NEVER <fingerprint> license.token
+6. Put the one-line token in license.token and restart the server.
+
+The token is verified once at startup and when an administrator reloads the plugin configuration. It is not linked to the number or value of in-game transactions. Never share the private key. The public key and signed token are safe to distribute to the intended server.
+
+### Migration from LegendaryShop
+
+On first start, AetherisShop copies the old LegendaryShop/config.yml, analytics file and transaction log into the new data folder when the corresponding new file does not already exist. Back up plugins/LegendaryShop before upgrading. The new product identifier and installation fingerprint format require a newly signed AetherisShop token.
+
+## Integrations
 
 | Plugin | Purpose |
 |---|---|
-| Vault + economy provider | Money transactions and selling |
+| Vault + economy provider | Money purchases and selling |
 | XShards | Shards payments |
-| PlaceholderAPI | Verify Shards balance |
+| PlaceholderAPI | Shards balance verification |
 | SmartSpawner | Spawner delivery |
 
-The plugin can start without optional integrations. Related shop functions stay unavailable until the dependency is installed.
+Optional integrations are detected dynamically. Their features remain unavailable when the corresponding dependency is missing. Shards withdrawals fail closed when the balance cannot be verified unless security.allow-unverified-shard-withdrawal is explicitly enabled.
 
-## Verification
+## Data and performance
 
-GitHub Actions builds and tests both editions against Spigot API snapshots 1.21, 1.21.1, 1.21.4 and 1.21.11 with Java 21. The Premium job also creates an obfuscated protected JAR and checks that the required plugin resources remain in it.
+Analytics persistence is batched on a dedicated writer thread. Transaction audit CSV writes are queued asynchronously. Inventory and world operations remain in the owning player/region context. No Bukkit world or player objects are accessed by the analytics or audit writer threads.
 
-CI compilation and unit tests do not replace a live runtime smoke test on each server distribution. Before production release, test both JARs on a staging server with the exact Vault economy, XShards and SmartSpawner versions in use.
-
-## Upgrade notes
-
-- Existing category catalogs, item prices, sell prices, GUI titles, sounds and integration commands are retained.
-- Legacy \`integrations.xshards.take-command\` remains accepted as a fallback.
-- Standard JAR does not contain the Premium-only package.
-- Premium analytics are stored in \`plugins/LegendaryShop/premium-data.yml\`.
-- Both editions write transaction audit CSV records when enabled.
+A transaction is recorded only after payment and item delivery succeed. External economy providers still control their own transaction behavior; administrators should test the configured provider and command templates before opening the shop to players.

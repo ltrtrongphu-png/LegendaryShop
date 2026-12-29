@@ -273,7 +273,7 @@ public class InventoryClickListener implements Listener {
     }
 
     private void handlePurchase(Player player, PurchaseContext context, int quantity) {
-        double unitPrice = plugin.getEditionFeatures().getUnitPrice(player, context);
+        double unitPrice = context.getPrice();
         double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(unitPrice, quantity);
         String niceName = context.getDisplayName() != null
                 ? ChatColor.stripColor(GuiUtil.colorize(context.getDisplayName()))
@@ -282,12 +282,6 @@ public class InventoryClickListener implements Listener {
         if (!Double.isFinite(totalPrice)) {
             plugin.getLogger().warning("Blocked purchase with invalid price for item " + context.getItemId());
             player.sendMessage(ChatColor.RED + "This shop item has an invalid price. Contact an administrator.");
-            playSound(player, "purchase-unsuccessful");
-            return;
-        }
-        String policyDenial = plugin.getEditionFeatures().validatePurchase(player, context, quantity, totalPrice);
-        if (policyDenial != null) {
-            player.sendMessage(ChatColor.RED + policyDenial);
             playSound(player, "purchase-unsuccessful");
             return;
         }
@@ -379,7 +373,7 @@ public class InventoryClickListener implements Listener {
             }
         }
 
-        plugin.getEditionFeatures().recordPurchase(player, context, quantity, totalPrice);
+        plugin.getAnalyticsManager().recordPurchase(player, context, quantity, totalPrice);
         plugin.getAuditManager().record("PURCHASE", player, context.getCategory() + ":" + context.getItemId(),
                 quantity, context.getCurrency().name(), totalPrice);
 

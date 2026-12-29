@@ -1,10 +1,10 @@
-name: LegendaryShop Dual Edition CI
+name: AetherisShop CI
 
 on:
   push:
-    branches: [ "main", "release/**", "editions/**" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -12,14 +12,12 @@ permissions:
 
 jobs:
   verify:
-    name: ${{ matrix.edition }} — Spigot API ${{ matrix.minecraft-api-version }}
+    name: Build and test against Spigot API ${{ matrix.minecraft-api-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        edition: [ "standard", "premium" ]
-        minecraft-api-version: [ "1.21", "1.21.1", "1.21.4", "1.21.11" ]
-
+        minecraft-api-version: ["1.21", "1.21.1", "1.21.4", "1.21.11"]
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -27,31 +25,19 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
-      - name: Build and test Standard edition
-        if: matrix.edition == 'standard'
-        run: mvn -B -U clean verify -Pstandard -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
-      - name: Build, test and obfuscate Premium edition
-        if: matrix.edition == 'premium'
-        run: mvn -B -U clean verify -Ppremium -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
-      - name: Verify Premium protected archive
-        if: matrix.edition == 'premium'
+      - name: Build, test and obfuscate
+        run: mvn -B -U clean verify -Dminecraft.api.version=${{ matrix.minecraft-api-version }}
+      - name: Verify distributable JAR
         run: |
-          test -s target/LegendaryShop-Pre1.0.0-protected.jar
-          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^plugin.yml$'
-          jar tf target/LegendaryShop-Pre1.0.0-protected.jar | grep -q '^edition.properties$'
-      - name: Upload Standard artifact
-        if: matrix.edition == 'standard'
+          test -s target/AetherisShop-1.0.0.jar
+          jar tf target/AetherisShop-1.0.0.jar | grep -q '^plugin.yml$'
+          jar tf target/AetherisShop-1.0.0.jar | grep -q '^config.yml$'
+      - name: Upload the single distributable
+        if: matrix.minecraft-api-version == '1.21.11'
         uses: actions/upload-artifact@v4
         with:
-          name: LegendaryShop-Standard-${{ matrix.minecraft-api-version }}
-          path: target/LegendaryShop-1.0.0.jar
-          if-no-files-found: error
-      - name: Upload Premium protected artifact
-        if: matrix.edition == 'premium'
-        uses: actions/upload-artifact@v4
-        with:
-          name: LegendaryShop-Premium-${{ matrix.minecraft-api-version }}
-          path: target/LegendaryShop-Pre1.0.0-protected.jar
+          name: AetherisShop-1.0.0
+          path: target/AetherisShop-1.0.0.jar
           if-no-files-found: error

@@ -26,7 +26,7 @@ public final class SellAllCommand implements CommandExecutor {
             sender.sendMessage("This command can only be used by a player.");
             return true;
         }
-        if (!player.hasPermission("legendaryshop.sell")) {
+        if (!(player.hasPermission("aetherisshop.sell") || player.hasPermission("legendaryshop.sell"))) {
             player.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
             return true;
         }
@@ -72,7 +72,7 @@ public final class SellAllCommand implements CommandExecutor {
         }
 
         inventory.setStorageContents(updatedContents);
-        plugin.getEditionFeatures().recordSale(player, "sell-all", stacksSold, total);
+        plugin.getAnalyticsManager().recordSale(player, "sell-all", stacksSold, total);
         plugin.getAuditManager().record("SELL_ALL", player, "sell-all", stacksSold, "MONEY", total);
         player.sendMessage(plugin.sellMsg("sold-all")
                 .replace("%count%", String.valueOf(stacksSold))

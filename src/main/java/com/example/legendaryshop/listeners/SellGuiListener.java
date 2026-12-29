@@ -111,7 +111,7 @@ public final class SellGuiListener implements Listener {
             }
         }
 
-        plugin.getEditionFeatures().recordSale(player, "sell-gui", totalItems, total);
+        plugin.getAnalyticsManager().recordSale(player, "sell-gui", totalItems, total);
         plugin.getAuditManager().record("SELL_GUI", player, "sell-gui", totalItems, "MONEY", total);
         player.sendMessage(plugin.sellMsg("gui-sold").replace("%price%", formatNumber(total)));
         plugin.playSellSound(player);

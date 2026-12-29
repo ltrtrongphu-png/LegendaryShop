@@ -1,21 +1,22 @@
-name: ${plugin.display.name}
+name: AetherisShop
 version: '${project.version}'
 main: com.example.legendaryshop.LegendaryShop
 api-version: '1.21'
-author: LegendaryShop Project
-description: Configurable Minecraft GUI shop, selling and currency integrations.
+folia-supported: true
+author: Aetheris Project
+description: Advanced configurable shop, economy, analytics and transaction protection.
 
 softdepend: [Vault, PlaceholderAPI, XShards, SmartSpawner]
 
 commands:
   shop:
-    description: Open the main shop.
+    description: Open the AetherisShop interface.
     usage: /<command>
-    aliases: [legendaryshop, lshop]
-  legendaryshopadmin:
-    description: Manage LegendaryShop.
-    usage: /legendaryshopadmin <reload|status|analytics|license|help>
-    aliases: [lsadmin]
+    aliases: [ashop, aetherisshop, legendaryshop, lshop]
+  aetherisshopadmin:
+    description: Manage AetherisShop.
+    usage: /aetherisshopadmin <reload|status|analytics|license|help>
+    aliases: [ashopadmin, asadmin, lsadmin, legendaryshopadmin]
   sell:
     description: Sell the item in your main hand.
     usage: /<command>
@@ -27,12 +28,21 @@ commands:
     usage: /<command>
 
 permissions:
-  legendaryshop.use:
+  aetherisshop.use:
     description: Use /shop.
     default: true
+  aetherisshop.admin:
+    description: Manage AetherisShop configuration and integrations.
+    default: op
+  aetherisshop.sell:
+    description: Use /sell, /sellall and /sellgui.
+    default: true
+  legendaryshop.use:
+    description: Legacy permission node; retained for existing permission setups.
+    default: true
   legendaryshop.admin:
-    description: Manage LegendaryShop configuration and integrations.
+    description: Legacy permission node; retained for existing permission setups.
     default: op
   legendaryshop.sell:
-    description: Use /sell, /sellall and /sellgui.
+    description: Legacy permission node; retained for existing permission setups.
     default: true

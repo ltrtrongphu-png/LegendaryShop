@@ -1,5 +1,5 @@
 gui:
-  # Title: LEGENDARY SHOP (Đã chuyển đổi sang mã Hex chuẩn Bukkit &x&f&f&d&7&0&0...)
+  # Title: AETHERIS SHOP (Đã chuyển đổi sang mã Hex chuẩn Bukkit &x&f&f&d&7&0&0...)
   main-shop-title: "&x&f&f&d&7&0&0ʟ&x&f&f&e&2&0&0ᴇ&x&f&f&e&c&0&0ɢ&x&f&f&f&7&0&0ᴇ&x&f&f&e&c&0&0ɴ&x&f&f&e&2&0&0ᴅ&x&f&f&d&7&0&0ᴀ&x&f&f&a&8&0&0ʀ&x&f&f&7&9&0&0ʏ &6ꜱʜᴏᴘ"
   
   category-title-prefix: "&x&f&f&f&f&f&fꜱ&x&e&c&e&c&e&cʜ&x&d&9&d&9&d&9ᴏ&x&c&6&c&6&c&6ᴘ &8- "
@@ -889,16 +889,14 @@ security:
   # cannot be verified. Enable only if your XShards setup cannot expose a balance.
   allow-unverified-shard-withdrawal: false
 
-  # Shared protection for Standard and Premium editions.
+  # Shared transaction protection for AetherisShop.
   rate-limit-enabled: true
   action-cooldown-ms: 500
   max-actions-per-minute: 30
   audit-log-enabled: true
 
-# Premium reporting and license enforcement are built into the Premium edition.
-
-# Premium license settings. Generate an Ed25519 key pair with tools/license/LicenseTool.java.
-# Keep the private key outside the repository. Add the public key and signed token before distribution.
+# AetherisShop license settings. The signed token is verified at startup, not per transaction.
+# Keep the Ed25519 private key offline. Never place it in this config or in the JAR.
 license:
   public-key: ""
   token: ""

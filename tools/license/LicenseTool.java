@@ -57,7 +57,7 @@ public final class LicenseTool {
                 .replace("-----END PRIVATE KEY-----", "").replaceAll("\\s", "");
         PrivateKey privateKey = KeyFactory.getInstance("Ed25519")
                 .generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(normalized)));
-        String payload = "LEGENDARYSHOP-PREMIUM|1|" + licensee + "|"
+        String payload = "AETHERISSHOP|1|" + licensee + "|"
                 + expiry.toUpperCase() + "|" + serverFingerprint;
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         Signature signer = Signature.getInstance("Ed25519");
@@ -66,8 +66,8 @@ public final class LicenseTool {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) + "."
                 + Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign());
         Files.writeString(output, token + System.lineSeparator(), StandardCharsets.UTF_8);
-        System.out.println("Server-bound signed license written to " + output + ".");
-        System.out.println("The token is valid only for the supplied server fingerprint.");
+        System.out.println("Signed AetherisShop license written to " + output + ".");
+        System.out.println("The token is valid only for the supplied installation fingerprint.");
         System.out.println("Keep the private key offline and never commit it.");
     }
 

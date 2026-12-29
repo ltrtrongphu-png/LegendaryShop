@@ -1,15 +1,16 @@
 package com.example.legendaryshop;
 
+import com.example.legendaryshop.analytics.ShopAnalyticsManager;
 import com.example.legendaryshop.commands.SellAllCommand;
 import com.example.legendaryshop.commands.SellCommand;
 import com.example.legendaryshop.commands.SellGuiCommand;
 import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
-import com.example.legendaryshop.edition.EditionFeatures;
 import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
 import com.example.legendaryshop.listeners.ShopSessionListener;
+import com.example.legendaryshop.licensing.AetherisLicenseManager;
 import com.example.legendaryshop.managers.EconomyManager;
 import com.example.legendaryshop.managers.SellManager;
 import com.example.legendaryshop.managers.ShardsManager;
@@ -21,12 +22,13 @@ import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.InputStream;
-import java.util.Properties;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public final class LegendaryShop extends JavaPlugin {
     private static LegendaryShop instance;
-
     private EconomyManager economyManager;
     private ShardsManager shardsManager;
     private SpawnerManager spawnerManager;
@@ -34,28 +36,33 @@ public final class LegendaryShop extends JavaPlugin {
     private SellManager sellManager;
     private ActionProtectionManager protectionManager;
     private TransactionAuditManager auditManager;
-    private EditionFeatures editionFeatures;
+    private ShopAnalyticsManager analyticsManager;
+    private AetherisLicenseManager licenseManager;
 
     @Override
     public void onEnable() {
         instance = this;
+        migrateLegacyDataFolder();
         saveDefaultConfig();
+
+        try {
+            licenseManager = new AetherisLicenseManager(this);
+        } catch (RuntimeException exception) {
+            getLogger().severe("Could not initialize the AetherisShop license: " + exception.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        getLogger().info("AetherisShop installation fingerprint: " + licenseManager.getFingerprint());
+        if (!licenseManager.isValid()) {
+            getLogger().severe("AetherisShop license validation failed: " + licenseManager.getStatus());
+            getLogger().severe("AetherisShop will not enable until a valid signed license is configured.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
 
         protectionManager = new ActionProtectionManager(this);
         auditManager = new TransactionAuditManager(this);
-        editionFeatures = loadEditionFeatures();
-        if (editionFeatures == null) {
-            getLogger().severe("The selected edition module could not be loaded. LegendaryShop will be disabled.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
-        if (editionFeatures.isPremiumEdition() && !editionFeatures.isLicenseActive()) {
-            getLogger().severe("Premium license validation failed: " + editionFeatures.getLicenseStatus());
-            getLogger().severe("Premium is disabled. Configure a valid signed token before deployment.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
-
+        analyticsManager = new ShopAnalyticsManager(this);
         economyManager = new EconomyManager(this);
         shardsManager = new ShardsManager(this);
         spawnerManager = new SpawnerManager(this);
@@ -64,8 +71,8 @@ public final class LegendaryShop extends JavaPlugin {
 
         getCommand("shop").setExecutor(new ShopCommand(this));
         ShopAdminCommand adminCommand = new ShopAdminCommand(this);
-        getCommand("legendaryshopadmin").setExecutor(adminCommand);
-        getCommand("legendaryshopadmin").setTabCompleter(adminCommand);
+        getCommand("aetherisshopadmin").setExecutor(adminCommand);
+        getCommand("aetherisshopadmin").setTabCompleter(adminCommand);
         getCommand("sell").setExecutor(new SellCommand(this));
         getCommand("sellall").setExecutor(new SellAllCommand(this));
         getCommand("sellgui").setExecutor(new SellGuiCommand(this));
@@ -74,43 +81,42 @@ public final class LegendaryShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
         getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
 
-        getLogger().info("LegendaryShop " + getDescription().getVersion()
-                + " (" + (editionFeatures.isPremiumEdition() ? "Premium" : "Standard") + ") enabled.");
-        if (!economyManager.isAvailable()) {
-            getLogger().warning("Vault/economy provider unavailable; money purchases and selling are disabled.");
-        }
-        if (!shardsManager.isAvailable()) {
-            getLogger().warning("XShards is not enabled; the Shards shop is unavailable.");
-        }
+        getLogger().info("AetherisShop v" + getDescription().getVersion() + " enabled.");
+        if (!economyManager.isAvailable()) getLogger().warning("Vault/economy provider unavailable; money transactions are disabled.");
+        if (!shardsManager.isAvailable()) getLogger().warning("XShards is not enabled; the Shards shop is unavailable.");
         if (shardsManager.isAvailable() && !shardsManager.isBalanceCheckAvailable()
                 && !getConfig().getBoolean("security.allow-unverified-shard-withdrawal", false)) {
             getLogger().warning("Shards purchases are fail-closed until PlaceholderAPI balance verification is available.");
         }
-        if (!spawnerManager.isAvailable()) {
-            getLogger().warning("SmartSpawner is not enabled; spawner delivery is unavailable.");
-        }
+        if (!spawnerManager.isAvailable()) getLogger().warning("SmartSpawner is not enabled; spawner delivery is unavailable.");
         validateIntegrationConfig();
     }
 
-    private EditionFeatures loadEditionFeatures() {
-        Properties properties = new Properties();
-        try (InputStream input = getResource("edition.properties")) {
-            if (input != null) properties.load(input);
-        } catch (Exception exception) {
-            getLogger().warning("Could not read edition metadata: " + exception.getMessage());
-        }
-
-        String edition = properties.getProperty("edition", "STANDARD").trim();
-        if ("PREMIUM".equalsIgnoreCase(edition)) {
-            try {
-                Class<?> type = Class.forName("com.example.legendaryshop.premium.PremiumEditionFeatures");
-                return (EditionFeatures) type.getConstructor(LegendaryShop.class).newInstance(this);
-            } catch (ReflectiveOperationException exception) {
-                getLogger().severe("Premium feature module is missing or cannot be loaded: " + exception.getMessage());
-                return null;
+    private void migrateLegacyDataFolder() {
+        Path pluginFolder = getDataFolder().toPath().getParent();
+        Path oldFolder = pluginFolder.resolve("LegendaryShop");
+        Path newFolder = getDataFolder().toPath();
+        if (!Files.isDirectory(oldFolder) || oldFolder.equals(newFolder)) return;
+        try {
+            Files.createDirectories(newFolder);
+            copyIfMissing(oldFolder.resolve("config.yml"), newFolder.resolve("config.yml"));
+            copyIfMissing(oldFolder.resolve("premium-data.yml"), newFolder.resolve("analytics.yml"));
+            Path oldLog = oldFolder.resolve("logs").resolve("transactions.csv");
+            Path newLog = newFolder.resolve("logs").resolve("transactions.csv");
+            if (Files.exists(oldLog) && Files.notExists(newLog)) {
+                Files.createDirectories(newLog.getParent());
+                Files.copy(oldLog, newLog, StandardCopyOption.COPY_ATTRIBUTES);
             }
+            getLogger().info("Migrated existing shop settings and analytics where no AetherisShop file existed.");
+        } catch (IOException exception) {
+            getLogger().warning("Legacy data migration was incomplete: " + exception.getMessage());
         }
-        return new EditionFeatures(this);
+    }
+
+    private void copyIfMissing(Path source, Path destination) throws IOException {
+        if (Files.exists(source) && Files.notExists(destination)) {
+            Files.copy(source, destination, StandardCopyOption.COPY_ATTRIBUTES);
+        }
     }
 
     private void validateIntegrationConfig() {
@@ -121,9 +127,7 @@ public final class LegendaryShop extends JavaPlugin {
                 {"integrations.smartspawner.give-command", "SmartSpawner delivery command"}
         };
         for (String[] entry : requiredKeys) {
-            if (getConfig().getString(entry[0]) == null) {
-                getLogger().severe("Missing config key '" + entry[0] + "' (" + entry[1] + ").");
-            }
+            if (getConfig().getString(entry[0]) == null) getLogger().severe("Missing config key '" + entry[0] + "' (" + entry[1] + ").");
         }
         if (!getConfig().isConfigurationSection("shard-shop.spawners")) {
             getLogger().severe("Missing shard-shop.spawners section; no spawners will be listed.");
@@ -132,16 +136,21 @@ public final class LegendaryShop extends JavaPlugin {
 
     public void reloadPluginConfiguration() {
         reloadConfig();
-        if (economyManager != null) economyManager.reload();
-        if (shardsManager != null) shardsManager.reload();
-        if (sellManager != null) sellManager.load();
-        EditionFeatures refreshed = loadEditionFeatures();
-        if (refreshed == null || (refreshed.isPremiumEdition() && !refreshed.isLicenseActive())) {
-            getLogger().severe("The active Premium license is no longer valid. Disabling LegendaryShop.");
+        try {
+            licenseManager = new AetherisLicenseManager(this);
+        } catch (RuntimeException exception) {
+            getLogger().severe("Could not revalidate the AetherisShop license: " + exception.getMessage());
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        editionFeatures = refreshed;
+        if (!licenseManager.isValid()) {
+            getLogger().severe("The AetherisShop license is no longer valid: " + licenseManager.getStatus());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        if (economyManager != null) economyManager.reload();
+        if (shardsManager != null) shardsManager.reload();
+        if (sellManager != null) sellManager.load();
         validateIntegrationConfig();
     }
 
@@ -149,9 +158,10 @@ public final class LegendaryShop extends JavaPlugin {
     public void onDisable() {
         if (shopManager != null) shopManager.clearAll();
         if (protectionManager != null) protectionManager.clearAll();
+        if (analyticsManager != null) analyticsManager.shutdown();
         if (auditManager != null) auditManager.shutdown();
         instance = null;
-        getLogger().info("LegendaryShop has been disabled.");
+        getLogger().info("AetherisShop has been disabled.");
     }
 
     public static LegendaryShop getInstance() { return instance; }
@@ -162,7 +172,8 @@ public final class LegendaryShop extends JavaPlugin {
     public SellManager getSellManager() { return sellManager; }
     public ActionProtectionManager getProtectionManager() { return protectionManager; }
     public TransactionAuditManager getAuditManager() { return auditManager; }
-    public EditionFeatures getEditionFeatures() { return editionFeatures; }
+    public ShopAnalyticsManager getAnalyticsManager() { return analyticsManager; }
+    public AetherisLicenseManager getLicenseManager() { return licenseManager; }
 
     public String msg(String path) {
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + path, ""));
