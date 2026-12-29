@@ -73,3 +73,4 @@ public final class HistoryGUIListener implements Listener {
             event.setCancelled(true);
         }
     }
+}
