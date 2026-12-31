@@ -5,6 +5,8 @@ AetherisShop is a single, unified Minecraft shop plugin. Drop the JAR into `plug
 ## Features
 
 - Configurable category shop, paginated menus and quantity selector.
+- Cross-category inventory search GUI with pagination; search by item, material or category, including Shards spawners.
+- `/price` lookup for configured buy and sell prices, plus `/worth` inventory sell-value estimates.
 - Money purchases through Vault and Shards purchases through XShards.
 - SmartSpawner delivery integration.
 - `/sell`, `/sellall` and drag-and-drop `/sellgui`.
@@ -21,6 +23,9 @@ AetherisShop is a single, unified Minecraft shop plugin. Drop the JAR into `plug
 | Command | Description |
 |---|---|
 | `/shop` | Open the shop |
+| `/shop search <keyword> [page]` | Search all configured shop categories and Shards spawners |
+| `/price [material or hand]` | View configured buy and sell prices for a material or held item |
+| `/worth` | Estimate the total sell value of sellable items in your inventory (does not sell anything) |
 | `/sell` | Sell the item in your main hand |
 | `/sellall` | Sell all configured items in storage |
 | `/sellgui` | Open the sell interface |

@@ -4,10 +4,13 @@ import com.example.legendaryshop.analytics.ShopAnalyticsManager;
 import com.example.legendaryshop.commands.SellAllCommand;
 import com.example.legendaryshop.commands.SellCommand;
 import com.example.legendaryshop.commands.SellGuiCommand;
+import com.example.legendaryshop.commands.PriceCommand;
+import com.example.legendaryshop.commands.WorthCommand;
 import com.example.legendaryshop.commands.ShopAdminCommand;
 import com.example.legendaryshop.commands.ShopCommand;
 import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.gui.HistoryGUI;
+import com.example.legendaryshop.gui.ShopSearchGUI;
 import com.example.legendaryshop.listeners.InventoryClickListener;
 import com.example.legendaryshop.listeners.HistoryGUIListener;
 import com.example.legendaryshop.listeners.SellGuiListener;
@@ -59,7 +62,11 @@ public final class LegendaryShop extends JavaPlugin {
         shopManager = new ShopManager();
         sellManager = new SellManager(this);
 
-        getCommand("shop").setExecutor(new ShopCommand(this));
+        ShopSearchGUI searchGUI = new ShopSearchGUI(this);
+        getCommand("shop").setExecutor(new ShopCommand(this, searchGUI));
+        getServer().getPluginManager().registerEvents(searchGUI, this);
+        getCommand("shopprice").setExecutor(new PriceCommand(this));
+        getCommand("worth").setExecutor(new WorthCommand(this));
         ShopAdminCommand adminCommand = new ShopAdminCommand(this);
         getCommand("aetherisshopadmin").setExecutor(adminCommand);
         getCommand("aetherisshopadmin").setTabCompleter(adminCommand);

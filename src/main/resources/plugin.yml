@@ -30,6 +30,14 @@ commands:
   sellgui:
     description: Open the drag-and-drop sell menu.
     usage: /<command>
+  shopprice:
+    description: Look up configured buy and sell prices for a material.
+    usage: /price [material|hand]
+    aliases: [price]
+  worth:
+    description: Estimate the sell value of your inventory.
+    usage: /worth
+    aliases: [invworth]
 
 permissions:
   aetherisshop.use:
