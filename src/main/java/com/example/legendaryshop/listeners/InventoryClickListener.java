@@ -264,7 +264,7 @@ public class InventoryClickListener implements Listener {
         }
     }
 
-    private void handlePurchase(Player player, PurchaseContext context, int quantity) {
+    private void handlePurchase(Player player, PurchaseContext requestedContext, int quantity) {
         int configuredLimit = Math.max(1, Math.min(2304,
                 plugin.getConfig().getInt("security.max-quantity-per-purchase", 2304)));
         if (quantity < 1 || quantity > configuredLimit) {
@@ -272,12 +272,11 @@ public class InventoryClickListener implements Listener {
             return;
         }
 
-        PurchaseContext currentContext = resolveCurrentPurchaseContext(context);
-        if (currentContext == null) {
+        PurchaseContext context = resolveCurrentPurchaseContext(requestedContext);
+        if (context == null) {
             purchaseFailure(player, "This shop item changed or is no longer available. Reopen the shop and try again.", false);
             return;
         }
-        context = currentContext;
         double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
         String niceName = context.getDisplayName() != null
                 ? ChatColor.stripColor(GuiUtil.colorize(context.getDisplayName()))
