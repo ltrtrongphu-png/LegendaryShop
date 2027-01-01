@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ConcurrentMap;
 
 public final class ActionProtectionManager {
@@ -17,16 +18,22 @@ public final class ActionProtectionManager {
     private final ConcurrentMap<UUID, Long> lastAction = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, ArrayDeque<Long>> recentActions = new ConcurrentHashMap<>();
     private final Set<UUID> inFlightTransactions = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger cleanupCounter = new AtomicInteger();
 
     public ActionProtectionManager(LegendaryShop plugin) {
         this.plugin = plugin;
     }
 
     public boolean tryAcquire(Player player, String action) {
+        long now = System.nanoTime();
+        if (cleanupCounter.incrementAndGet() >= 64) {
+            cleanupCounter.set(0);
+            pruneExpiredState(now);
+        }
         if (!plugin.getConfig().getBoolean("security.rate-limit-enabled", true)) return true;
         UUID id = player.getUniqueId();
-        long now = System.nanoTime();
-        long cooldownMs = Math.max(0L, plugin.getConfig().getLong("security.action-cooldown-ms", 500L));
+        long cooldownMs = Math.max(0L, Math.min(300_000L,
+                plugin.getConfig().getLong("security.action-cooldown-ms", 500L)));
         Long previous = lastAction.get(id);
         if (previous != null && now - previous < cooldownMs * 1_000_000L) {
             player.sendMessage(ChatColor.RED + "Thao tác quá nhanh. Vui lòng thử lại sau.");
@@ -57,9 +64,46 @@ public final class ActionProtectionManager {
     }
 
     public void clear(UUID playerId) {
-        lastAction.remove(playerId);
-        recentActions.remove(playerId);
-        inFlightTransactions.remove(playerId);
+        // Keep recent rate-limit state across reconnects so logout/login cannot reset the
+        // cooldown or rolling window. Expired entries are pruned opportunistically below.
+        pruneExpiredPlayerState(playerId, System.nanoTime());
+    }
+
+    private void pruneExpiredState(long now) {
+        for (Map.Entry<UUID, Long> entry : lastAction.entrySet()) {
+            UUID playerId = entry.getKey();
+            if (now - entry.getValue() <= stateRetentionNanos() || inFlightTransactions.contains(playerId)) continue;
+            if (lastAction.remove(playerId, entry.getValue())) {
+                ArrayDeque<Long> timestamps = recentActions.get(playerId);
+                if (timestamps != null) {
+                    synchronized (timestamps) {
+                        timestamps.removeIf(timestamp -> now - timestamp > WINDOW_NANOS);
+                        if (timestamps.isEmpty()) recentActions.remove(playerId, timestamps);
+                    }
+                }
+            }
+        }
+    }
+
+    private long stateRetentionNanos() {
+        long cooldownMs = Math.max(0L, Math.min(300_000L,
+                plugin.getConfig().getLong("security.action-cooldown-ms", 500L)));
+        return Math.max(WINDOW_NANOS, cooldownMs * 1_000_000L);
+    }
+
+    private void pruneExpiredPlayerState(UUID playerId, long now) {
+        if (playerId == null || inFlightTransactions.contains(playerId)) return;
+        Long last = lastAction.get(playerId);
+        if (last == null || now - last <= stateRetentionNanos()) return;
+        if (lastAction.remove(playerId, last)) {
+            ArrayDeque<Long> timestamps = recentActions.get(playerId);
+            if (timestamps != null) {
+                synchronized (timestamps) {
+                    timestamps.removeIf(timestamp -> now - timestamp > WINDOW_NANOS);
+                    if (timestamps.isEmpty()) recentActions.remove(playerId, timestamps);
+                }
+            }
+        }
     }
 
     public void clearAll() {

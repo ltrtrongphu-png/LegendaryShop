@@ -82,7 +82,7 @@ public final class LegendaryShop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new InventoryClickListener(this), this);
         getServer().getPluginManager().registerEvents(new HistoryGUIListener(historyGUI), this);
         getServer().getPluginManager().registerEvents(new SellGuiListener(this), this);
-        getServer().getPluginManager().registerEvents(new ShopSessionListener(this), this);
+        getServer().getPluginManager().registerEvents(new ShopSessionListener(this, historyGUI), this);
 
         getLogger().info("AetherisShop v" + getDescription().getVersion() + " enabled. No license or activation file is required.");
         if (!economyManager.isAvailable()) getLogger().warning("Vault/economy provider unavailable; money transactions are disabled.");

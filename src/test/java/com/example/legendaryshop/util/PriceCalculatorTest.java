@@ -27,4 +27,14 @@ class PriceCalculatorTest {
     void rejectsMultiplicationOverflow() {
         assertTrue(Double.isNaN(PriceCalculator.total(Double.MAX_VALUE, 64)));
     }
+
+    @Test
+    void shardsPricesMustBePositiveWholeNumbers() {
+        assertTrue(PriceCalculator.isValidWholeNumberUnitPrice(1.0));
+        assertTrue(PriceCalculator.isValidWholeNumberUnitPrice(250.0));
+        assertFalse(PriceCalculator.isValidWholeNumberUnitPrice(1.5));
+        assertFalse(PriceCalculator.isValidWholeNumberUnitPrice(0.0));
+        assertFalse(PriceCalculator.isValidWholeNumberUnitPrice(Double.NaN));
+        assertFalse(PriceCalculator.isValidWholeNumberUnitPrice(0x1.0p53 + 2));
+    }
 }

@@ -43,6 +43,10 @@ public final class WorthCommand implements CommandExecutor {
             double contribution = plugin.getSellManager().getUnitPrice(stack.getType()) * stack.getAmount();
             if (!Double.isFinite(contribution) || contribution <= 0.0) continue;
             total += contribution;
+            if (!Double.isFinite(total)) {
+                player.sendMessage(ChatColor.RED + "Inventory sell value overflowed. No items were changed.");
+                return true;
+            }
             itemCount += stack.getAmount();
             stackCount++;
         }

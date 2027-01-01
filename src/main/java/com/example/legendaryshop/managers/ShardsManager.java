@@ -118,6 +118,6 @@ public final class ShardsManager {
 
     private boolean isPositiveInteger(double amount) {
         return Double.isFinite(amount) && amount > 0.0
-                && Math.abs(amount - Math.rint(amount)) < 0.000001;
+                && amount == Math.rint(amount) && amount <= 0x1.0p53;
     }
 }

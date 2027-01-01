@@ -127,7 +127,7 @@ public final class ShopSearchGUI implements Listener {
                     continue;
                 }
                 double price = spawner.getDouble("price", Double.NaN);
-                if (!com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) continue;
+                if (!com.example.legendaryshop.util.PriceCalculator.isValidWholeNumberUnitPrice(price)) continue;
                 if (!ShopSearchMatcher.matches(query, spawnerId, typeName, "shard", "spawner",
                         ChatColor.stripColor(GuiUtil.colorize(displayName)))) continue;
                 results.add(new SearchResult("shard", spawnerId, Material.SPAWNER,
@@ -141,12 +141,17 @@ public final class ShopSearchGUI implements Listener {
         return List.copyOf(results);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         Inventory top = event.getView().getTopInventory();
         if (!(top.getHolder() instanceof SearchHolder holder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != top) return;
+        if (!(player.hasPermission("aetherisshop.use") || player.hasPermission("legendaryshop.use"))) {
+            player.sendMessage(ChatColor.RED + "You no longer have permission to use the shop.");
+            player.closeInventory();
+            return;
+        }
 
         int slot = event.getSlot();
         if (slot == 45) {
@@ -171,17 +176,51 @@ public final class ShopSearchGUI implements Listener {
         int resultIndex = ShopPagination.startIndex(holder.page) + slot;
         if (resultIndex >= holder.results.size()) return;
         SearchResult result = holder.results.get(resultIndex);
-        PurchaseContext context = new PurchaseContext(result.category(), result.itemId(),
-                result.material(), result.displayName(), result.price(), result.currency(),
-                result.spawner(), result.entityType(), result.material());
+        PurchaseContext context = resolveCurrentPurchaseContext(result);
+        if (context == null) {
+            player.sendMessage(ChatColor.RED + "This shop item changed or is no longer available. Search again.");
+            open(player, holder.query, holder.page);
+            return;
+        }
         new BuyGUI(plugin).open(player, context, 1);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof SearchHolder) {
             event.setCancelled(true);
         }
+    }
+
+    private PurchaseContext resolveCurrentPurchaseContext(SearchResult result) {
+        if (result == null) return null;
+        if (result.currency() == CurrencyType.SHARDS) {
+            ConfigurationSection section = plugin.getConfig().getConfigurationSection(
+                    "shard-shop.spawners." + result.itemId());
+            if (section == null) return null;
+
+            EntityType entityType;
+            try {
+                entityType = EntityType.valueOf(section.getString("entity-type", "PIG").toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exception) {
+                return null;
+            }
+            double price = section.getDouble("price", Double.NaN);
+            if (!com.example.legendaryshop.util.PriceCalculator.isValidWholeNumberUnitPrice(price)) return null;
+            String displayName = "&b" + GuiUtil.properCase(entityType.name()) + " Spawner";
+            return new PurchaseContext("shard", result.itemId(), Material.SPAWNER, displayName,
+                    price, CurrencyType.SHARDS, true, entityType, Material.SPAWNER);
+        }
+
+        ConfigurationSection section = plugin.getConfig().getConfigurationSection(
+                "categories." + result.category() + ".items." + result.itemId());
+        if (section == null) return null;
+        Material material = Material.matchMaterial(section.getString("material", ""));
+        double price = section.getDouble("price", Double.NaN);
+        if (material == null || material.isAir()
+                || !com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) return null;
+        return new PurchaseContext(result.category(), result.itemId(), material,
+                result.displayName(), price, CurrencyType.MONEY, false, null, material);
     }
 
     private String formatPrice(double price) {

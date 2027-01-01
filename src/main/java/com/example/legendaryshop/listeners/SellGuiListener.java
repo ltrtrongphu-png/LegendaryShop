@@ -23,10 +23,10 @@ public final class SellGuiListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
+        if (!SellGui.isSellGui(event.getView().getTopInventory())) return;
 
         int size = event.getView().getTopInventory().getSize();
         int lastRowStart = SellGui.lastRowStart(size);
@@ -44,10 +44,10 @@ public final class SellGuiListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
-        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
+        if (!SellGui.isSellGui(event.getView().getTopInventory())) return;
         int size = event.getView().getTopInventory().getSize();
         int lastRowStart = SellGui.lastRowStart(size);
         for (int rawSlot : event.getRawSlots()) {
@@ -61,12 +61,25 @@ public final class SellGuiListener implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
-        if (!SellGui.isSellGuiTitle(plugin, event.getView().getTitle())) return;
+        if (!SellGui.isSellGui(event.getView().getTopInventory())) return;
         Inventory top = event.getView().getTopInventory();
         returnItems(player, top, SellGui.lastRowStart(top.getSize()));
     }
 
     private void confirmSell(Player player, Inventory top, int lastRowStart) {
+        if (!(player.hasPermission("aetherisshop.sell") || player.hasPermission("legendaryshop.sell"))) {
+            returnItems(player, top, lastRowStart);
+            player.sendMessage(ChatColor.RED + "You no longer have permission to sell items. Your items were returned.");
+            player.closeInventory();
+            return;
+        }
+        if (!plugin.getSellManager().isEnabled()) {
+            returnItems(player, top, lastRowStart);
+            player.sendMessage(plugin.sellMsg("disabled"));
+            player.closeInventory();
+            return;
+        }
+
         EconomyManager economy = plugin.getEconomyManager();
         if (!economy.isAvailable()) {
             player.sendMessage(ChatColor.RED

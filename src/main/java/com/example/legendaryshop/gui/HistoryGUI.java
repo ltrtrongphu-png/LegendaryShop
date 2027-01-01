@@ -7,6 +7,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -18,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class HistoryGUI {
     public static final String LIST_TITLE = ChatColor.DARK_GRAY + "Aetheris History";
@@ -34,6 +36,8 @@ public final class HistoryGUI {
 
     private final LegendaryShop plugin;
     private final Map<UUID, TransactionAuditManager.HistoryPage> currentPages = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> requestIds = new ConcurrentHashMap<>();
+    private final AtomicLong requestSequence = new AtomicLong();
 
     public HistoryGUI(LegendaryShop plugin) {
         this.plugin = plugin;
@@ -43,15 +47,27 @@ public final class HistoryGUI {
         if (player == null || !player.hasPermission("aetherisshop.history")) return;
         String safeFilter = normalizeFilter(filter);
         int safePage = Math.max(1, page);
-        plugin.getAuditManager().queryHistory(player.getUniqueId(), player.getName(),
+        UUID playerId = player.getUniqueId();
+        long requestId = requestSequence.incrementAndGet();
+        requestIds.put(playerId, requestId);
+
+        Inventory loading = createInventory(View.LOADING, requestId, 54, LIST_TITLE);
+        ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
+        for (int slot = 0; slot < loading.getSize(); slot++) loading.setItem(slot, filler);
+        loading.setItem(22, GuiUtil.item(Material.CLOCK, "&eLoading transaction history...",
+                "&7Reading your saved purchases and sales."));
+        player.openInventory(loading);
+
+        plugin.getAuditManager().queryHistory(playerId, player.getName(),
                 safeFilter, safePage, PAGE_SIZE, result ->
                         plugin.getSchedulerBridge().runForPlayer(player,
-                                () -> renderList(player, result), () -> { }));
+                                () -> renderList(player, result, requestId),
+                                () -> requestIds.remove(playerId, requestId)));
     }
 
     public void openDetails(Player player, TransactionAuditManager.HistoryEntry entry) {
         if (player == null || entry == null || !player.hasPermission("aetherisshop.history")) return;
-        Inventory inventory = Bukkit.createInventory(null, 27, DETAILS_TITLE);
+        Inventory inventory = createInventory(View.DETAILS, -1L, 27, DETAILS_TITLE);
         ItemStack filler = GuiUtil.filler(Material.BLACK_STAINED_GLASS_PANE);
         for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, filler);
 
@@ -92,11 +108,52 @@ public final class HistoryGUI {
         return currentPages.get(player.getUniqueId());
     }
 
-    public void renderList(Player player, TransactionAuditManager.HistoryPage page) {
-        if (player == null || !player.isOnline()
-                || !player.hasPermission("aetherisshop.history")) return;
-        currentPages.put(player.getUniqueId(), page);
-        Inventory inventory = Bukkit.createInventory(null, 54, LIST_TITLE);
+    public void clear(Player player) {
+        if (player == null) return;
+        UUID playerId = player.getUniqueId();
+        currentPages.remove(playerId);
+        requestIds.remove(playerId);
+    }
+
+    public boolean isListInventory(Inventory inventory) {
+        return inventory != null && inventory.getHolder() instanceof HistoryHolder holder
+                && holder.view == View.LIST;
+    }
+
+    public boolean isDetailsInventory(Inventory inventory) {
+        return inventory != null && inventory.getHolder() instanceof HistoryHolder holder
+                && holder.view == View.DETAILS;
+    }
+
+    public boolean isLoadingInventory(Inventory inventory) {
+        return inventory != null && inventory.getHolder() instanceof HistoryHolder holder
+                && holder.view == View.LOADING;
+    }
+
+    private Inventory createInventory(View view, long requestId, int size, String title) {
+        HistoryHolder holder = new HistoryHolder(view, requestId);
+        Inventory inventory = Bukkit.createInventory(holder, size, title);
+        holder.inventory = inventory;
+        return inventory;
+    }
+
+    private void renderList(Player player, TransactionAuditManager.HistoryPage page, long requestId) {
+        if (player == null) return;
+        UUID playerId = player.getUniqueId();
+        if (!player.isOnline() || !player.hasPermission("aetherisshop.history")) {
+            requestIds.remove(playerId, requestId);
+            return;
+        }
+        if (!Long.valueOf(requestId).equals(requestIds.get(playerId))) return;
+        Inventory currentlyOpen = player.getOpenInventory().getTopInventory();
+        if (!(currentlyOpen.getHolder() instanceof HistoryHolder holder)
+                || holder.view != View.LOADING || holder.requestId != requestId) {
+            requestIds.remove(playerId, requestId);
+            return;
+        }
+
+        currentPages.put(playerId, page);
+        Inventory inventory = createInventory(View.LIST, requestId, 54, LIST_TITLE);
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
         for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, filler);
 
@@ -192,5 +249,27 @@ public final class HistoryGUI {
 
     private String safePlayerName(String name) {
         return name == null || name.isBlank() ? "Unknown" : name;
+    }
+
+    private enum View {
+        LOADING,
+        LIST,
+        DETAILS
+    }
+
+    private static final class HistoryHolder implements InventoryHolder {
+        private final View view;
+        private final long requestId;
+        private Inventory inventory;
+
+        private HistoryHolder(View view, long requestId) {
+            this.view = view;
+            this.requestId = requestId;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
     }
 }

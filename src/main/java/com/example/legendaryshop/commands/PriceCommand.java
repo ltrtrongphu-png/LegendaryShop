@@ -64,6 +64,21 @@ public final class PriceCommand implements CommandExecutor {
                 }
             }
         }
+        if (material == Material.SPAWNER) {
+            ConfigurationSection spawners = plugin.getConfig().getConfigurationSection("shard-shop.spawners");
+            if (spawners != null) {
+                for (String id : spawners.getKeys(false)) {
+                    ConfigurationSection spawner = spawners.getConfigurationSection(id);
+                    if (spawner == null) continue;
+                    double shardPrice = spawner.getDouble("price", Double.NaN);
+                    if (!PriceCalculator.isValidWholeNumberUnitPrice(shardPrice)) continue;
+                    String entity = spawner.getString("entity-type", id);
+                    sender.sendMessage(ChatColor.YELLOW + "Buy (" + GuiUtil.properCase(entity) + " Spawner): "
+                            + ChatColor.LIGHT_PURPLE + format(shardPrice) + " Shards");
+                    foundBuy = true;
+                }
+            }
+        }
         if (!foundBuy) sender.sendMessage(ChatColor.GRAY + "Buy price: not configured.");
 
         if (plugin.getSellManager().isSellable(material)) {

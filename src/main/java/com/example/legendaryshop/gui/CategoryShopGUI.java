@@ -1,6 +1,7 @@
 package com.example.legendaryshop.gui;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.gui.ShopInventoryHolder;
 import com.example.legendaryshop.util.ShopPagination;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -45,7 +46,8 @@ public final class CategoryShopGUI {
         int size = pageCount > 1 ? 54 : computeSize(itemIds.size());
         String prefix = plugin.getConfig().getString("gui.category-title-prefix", "Shop - ");
         String categoryName = plugin.getConfig().getString("categories." + category + ".display-name", category);
-        Inventory inventory = Bukkit.createInventory(null, size, GuiUtil.colorize(prefix + categoryName));
+        Inventory inventory = ShopInventoryHolder.create(ShopInventoryHolder.Type.CATEGORY, category, size,
+                GuiUtil.colorize(prefix + categoryName));
 
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
         for (int slot = 0; slot < size; slot++) inventory.setItem(slot, filler);

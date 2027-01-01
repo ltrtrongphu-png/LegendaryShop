@@ -7,7 +7,7 @@ AetherisShop is a single, unified Minecraft shop plugin. Drop the JAR into `plug
 - Configurable category shop, paginated menus and quantity selector.
 - Cross-category inventory search GUI with pagination; search by item, material or category, including Shards spawners.
 - `/price` lookup for configured buy and sell prices, plus `/worth` inventory sell-value estimates.
-- Money purchases through Vault and Shards purchases through XShards.
+- Money purchases through Vault and whole-number Shards purchases through XShards.
 - SmartSpawner delivery integration.
 - `/sell`, `/sellall` and drag-and-drop `/sellgui`.
 - Configurable sell prices for a wide range of materials.
@@ -39,7 +39,7 @@ AetherisShop is a single, unified Minecraft shop plugin. Drop the JAR into `plug
 | `/ashopadmin history [player] buy|sell [page]` | Filter history by transaction type |
 | `/ashopadmin reload` | Reload configuration and providers |
 
-Legacy aliases such as `/lsadmin` and permission nodes `legendaryshop.*` remain accepted for existing servers.
+Legacy aliases such as `/lsadmin` and permission nodes `legendaryshop.*` remain accepted when explicitly granted. Legacy permission nodes default to false so an old default grant cannot override an administrator's explicit denial of an Aetheris permission.
 
 ## Supported server software
 
@@ -63,9 +63,9 @@ The un-obfuscated intermediate JAR is only a build input and is not the distribu
 
 ## History and data
 
-Successful purchases and sales are appended to `plugins/AetherisShop/logs/transactions.csv`. The history command reads this file asynchronously so file I/O does not block player or region threads. History is persisted across restarts. Set `history.enabled: false` to disable it; the separate audit log setting can be controlled under `security.audit-log-enabled`.
+Successful purchases and sales are appended to `plugins/AetherisShop/logs/transactions.csv`. The history command reads this file asynchronously so file I/O does not block player or region threads. GUI views use inventory holders rather than title-only matching, and late query results are ignored when a player has switched menus. History is persisted across restarts. Set `history.enabled: false` to disable it; the separate audit log setting can be controlled under `security.audit-log-enabled`.
 
-History records include the transaction timestamp, event type, player UUID/name, item, quantity, currency and total. Player history is private to the player. Use `/history gui` to open the inventory interface, switch between BUY, ALL and SELL, navigate pages, and click a record to inspect its details. The chat commands remain available. Administrators with `aetherisshop.admin` can query one player or the global history.
+History records include the transaction timestamp, event type, player UUID/name, item, quantity, currency and total. Malformed, non-finite, non-positive or unsupported transaction rows are ignored. Player history is private to the player. Use `/history gui` to open the inventory interface, switch between BUY, ALL and SELL, navigate pages, and click a record to inspect its details. The chat commands remain available. Administrators with `aetherisshop.admin` can query one player or the global history.
 
 ## Migration from LegendaryShop
 

@@ -14,4 +14,9 @@ public final class PriceCalculator {
     public static boolean isValidUnitPrice(double unitPrice) {
         return Double.isFinite(unitPrice) && unitPrice > 0.0;
     }
+
+    /** Shards are charged as integer units; fractional prices must not be advertised as purchasable. */
+    public static boolean isValidWholeNumberUnitPrice(double unitPrice) {
+        return isValidUnitPrice(unitPrice) && unitPrice == Math.rint(unitPrice) && unitPrice <= 0x1.0p53;
+    }
 }

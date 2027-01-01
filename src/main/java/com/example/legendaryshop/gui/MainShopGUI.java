@@ -1,6 +1,7 @@
 package com.example.legendaryshop.gui;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.gui.ShopInventoryHolder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -17,7 +18,7 @@ public class MainShopGUI {
 
     public void open(Player player) {
         String title = GuiUtil.colorize(plugin.getConfig().getString("gui.main-shop-title", "Legendary Shop"));
-        Inventory inv = Bukkit.createInventory(null, 27, title);
+        Inventory inv = ShopInventoryHolder.create(ShopInventoryHolder.Type.MAIN, null, 27, title);
 
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
         for (int i = 0; i < 27; i++) {

@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 
 public final class SellGui {
     private final LegendaryShop plugin;
@@ -17,7 +18,9 @@ public final class SellGui {
         int rows = Math.max(2, Math.min(6, plugin.getConfig().getInt("sell.gui-rows", 6)));
         int size = rows * 9;
         String title = plugin.getConfig().getString("sell.gui-title", "Bán Vật Phẩm");
-        Inventory inventory = Bukkit.createInventory(null, size, GuiUtil.colorize(title));
+        SellHolder holder = new SellHolder();
+        Inventory inventory = Bukkit.createInventory(holder, size, GuiUtil.colorize(title));
+        holder.inventory = inventory;
 
         int lastRowStart = lastRowStart(size);
         int confirmSlot = confirmButtonSlot(plugin, size);
@@ -60,8 +63,16 @@ public final class SellGui {
         return configured;
     }
 
-    public static boolean isSellGuiTitle(LegendaryShop plugin, String title) {
-        String expected = GuiUtil.colorize(plugin.getConfig().getString("sell.gui-title", "Bán Vật Phẩm"));
-        return title.equals(expected);
+    public static boolean isSellGui(Inventory inventory) {
+        return inventory != null && inventory.getHolder() instanceof SellHolder;
+    }
+
+    private static final class SellHolder implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
     }
 }

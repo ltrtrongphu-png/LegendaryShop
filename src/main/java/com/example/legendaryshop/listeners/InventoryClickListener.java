@@ -6,6 +6,7 @@ import com.example.legendaryshop.gui.CategoryShopGUI;
 import com.example.legendaryshop.gui.GuiUtil;
 import com.example.legendaryshop.gui.MainShopGUI;
 import com.example.legendaryshop.gui.ShardShopGUI;
+import com.example.legendaryshop.gui.ShopInventoryHolder;
 import com.example.legendaryshop.managers.EconomyManager;
 import com.example.legendaryshop.managers.ShardsManager;
 import com.example.legendaryshop.model.CurrencyType;
@@ -35,46 +36,39 @@ public class InventoryClickListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!isShopTitle(title)) return;
+        Inventory top = event.getView().getTopInventory();
+        if (!(top.getHolder() instanceof ShopInventoryHolder holder)) return;
 
         // Cancel bottom-inventory clicks too: otherwise shift-click can move items
         // into the shop view and interfere with the menu layout or slot mapping.
         event.setCancelled(true);
-        Inventory top = event.getView().getTopInventory();
         if (event.getClickedInventory() != top) return;
+        if (!(player.hasPermission("aetherisshop.use") || player.hasPermission("legendaryshop.use"))) {
+            plugin.getShopManager().clearPurchase(player);
+            player.sendMessage(ChatColor.RED + "You no longer have permission to use the shop.");
+            player.closeInventory();
+            return;
+        }
 
-        if (title.equals(mainTitle())) {
-            handleMainShop(event, player);
-            return;
-        }
-        for (String category : CATEGORIES) {
-            if (title.equals(categoryTitle(category))) {
-                handleCategoryShop(event, player, category);
-                return;
-            }
-        }
-        if (title.equals(shardTitle())) {
-            handleShardShop(event, player);
-            return;
-        }
-        if (ChatColor.stripColor(title).startsWith(ChatColor.stripColor(buyPrefix()))) {
-            handleBuyGUI(event, player);
+        switch (holder.getType()) {
+            case MAIN -> handleMainShop(event, player);
+            case CATEGORY -> handleCategoryShop(event, player, holder.getKey());
+            case SHARD -> handleShardShop(event, player);
+            case BUY -> handleBuyGUI(event, player);
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
 
         Inventory top = event.getView().getTopInventory();
         if (top == player.getInventory()) return;
 
-        String title = event.getView().getTitle();
-        if (!isShopTitle(title)) return;
+        if (!(top.getHolder() instanceof ShopInventoryHolder)) return;
 
         int topSize = top.getSize();
         for (int rawSlot : event.getRawSlots()) {
@@ -213,8 +207,8 @@ public class InventoryClickListener implements Listener {
             return;
         }
         double price = section.getDouble("price", Double.NaN);
-        if (!com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) {
-            player.sendMessage(ChatColor.RED + "This spawner has an invalid price. Please contact an administrator.");
+        if (!com.example.legendaryshop.util.PriceCalculator.isValidWholeNumberUnitPrice(price)) {
+            player.sendMessage(ChatColor.RED + "This Shards price must be a positive whole number. Please contact an administrator.");
             return;
         }
         String displayName = "&b" + GuiUtil.properCase(entityTypeName) + " Spawner";
@@ -271,13 +265,28 @@ public class InventoryClickListener implements Listener {
     }
 
     private void handlePurchase(Player player, PurchaseContext context, int quantity) {
+        int configuredLimit = Math.max(1, Math.min(2304,
+                plugin.getConfig().getInt("security.max-quantity-per-purchase", 2304)));
+        if (quantity < 1 || quantity > configuredLimit) {
+            purchaseFailure(player, "The purchase quantity exceeds the current shop limit. Reopen the item and try again.", false);
+            return;
+        }
+
+        PurchaseContext currentContext = resolveCurrentPurchaseContext(context);
+        if (currentContext == null) {
+            purchaseFailure(player, "This shop item changed or is no longer available. Reopen the shop and try again.", false);
+            return;
+        }
+        context = currentContext;
         double totalPrice = com.example.legendaryshop.util.PriceCalculator.total(context.getPrice(), quantity);
         String niceName = context.getDisplayName() != null
                 ? ChatColor.stripColor(GuiUtil.colorize(context.getDisplayName()))
                 : GuiUtil.properCase(context.getItemId());
 
-        if (!Double.isFinite(totalPrice) || totalPrice <= 0.0) {
-            purchaseFailure(player, "This shop item has an invalid price. Contact an administrator.", false);
+        if (!Double.isFinite(totalPrice) || totalPrice <= 0.0
+                || (context.getCurrency() == CurrencyType.SHARDS
+                    && !com.example.legendaryshop.util.PriceCalculator.isValidWholeNumberUnitPrice(totalPrice))) {
+            purchaseFailure(player, "This shop item's total price is invalid or exceeds the supported currency range.", false);
             return;
         }
         if (context.isSpawner() && !plugin.getSpawnerManager().isAvailable()) {
@@ -370,6 +379,42 @@ public class InventoryClickListener implements Listener {
         }, () -> plugin.getProtectionManager().endTransaction(player.getUniqueId()));
     }
 
+    private PurchaseContext resolveCurrentPurchaseContext(PurchaseContext requested) {
+        if (requested == null) return null;
+
+        if (requested.getCurrency() == CurrencyType.SHARDS
+                || "shard".equalsIgnoreCase(requested.getCategory())) {
+            ConfigurationSection section = plugin.getConfig().getConfigurationSection(
+                    "shard-shop.spawners." + requested.getItemId());
+            if (section == null) return null;
+
+            EntityType entityType;
+            try {
+                entityType = EntityType.valueOf(section.getString("entity-type", "PIG").toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exception) {
+                return null;
+            }
+            double price = section.getDouble("price", Double.NaN);
+            if (!com.example.legendaryshop.util.PriceCalculator.isValidWholeNumberUnitPrice(price)) return null;
+
+            String displayName = "&b" + GuiUtil.properCase(entityType.name()) + " Spawner";
+            return new PurchaseContext("shard", requested.getItemId(), Material.SPAWNER, displayName,
+                    price, CurrencyType.SHARDS, true, entityType, Material.SPAWNER);
+        }
+
+        ConfigurationSection section = plugin.getConfig().getConfigurationSection(
+                "categories." + requested.getCategory() + ".items." + requested.getItemId());
+        if (section == null) return null;
+
+        Material material = Material.matchMaterial(section.getString("material", ""));
+        double price = section.getDouble("price", Double.NaN);
+        if (material == null || material.isAir()
+                || !com.example.legendaryshop.util.PriceCalculator.isValidUnitPrice(price)) return null;
+
+        return new PurchaseContext(requested.getCategory(), requested.getItemId(), material,
+                requested.getDisplayName(), price, CurrencyType.MONEY, false, null, material);
+    }
+
     private void deliverItems(Player player, ItemStack deliverable) {
         java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(deliverable);
         for (ItemStack leftover : leftovers.values()) {
@@ -391,7 +436,15 @@ public class InventoryClickListener implements Listener {
                 .replace("%item%", niceName)
                 .replace("%price%", formatNumber(totalPrice)));
         playSound(player, "purchase-successful");
-        new BuyGUI(plugin).updateQuantity(player, quantity);
+        PurchaseContext openContext = plugin.getShopManager().getPurchaseContext(player);
+        if (player.isOnline()
+                && player.getOpenInventory().getTopInventory().getHolder() instanceof ShopInventoryHolder holder
+                && holder.getType() == ShopInventoryHolder.Type.BUY
+                && openContext != null
+                && openContext.getCategory().equals(context.getCategory())
+                && openContext.getItemId().equals(context.getItemId())) {
+            new BuyGUI(plugin).updateQuantity(player, quantity);
+        }
         if (asynchronous) plugin.getProtectionManager().endTransaction(player.getUniqueId());
     }
 

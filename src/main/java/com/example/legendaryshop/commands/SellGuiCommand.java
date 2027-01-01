@@ -22,7 +22,7 @@ public class SellGuiCommand implements CommandExecutor {
             sender.sendMessage("Lenh nay chi danh cho nguoi choi.");
             return true;
         }
-        if (!player.hasPermission("legendaryshop.sell")) {
+        if (!(player.hasPermission("aetherisshop.sell") || player.hasPermission("legendaryshop.sell"))) {
             player.sendMessage(ChatColor.RED + "Ban khong co quyen dung lenh nay.");
             return true;
         }

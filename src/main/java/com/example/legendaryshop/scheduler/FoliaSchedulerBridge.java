@@ -76,7 +76,18 @@ public final class FoliaSchedulerBridge {
             boolean result = accepted;
             runForPlayer(player, () -> callback.accept(result), retired);
         };
-        runGlobal(dispatch);
+        try {
+            runGlobal(dispatch);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe("Could not dispatch an integration command: " + exception.getMessage());
+            try {
+                runForPlayer(player, () -> callback.accept(false), retired);
+            } catch (RuntimeException schedulingException) {
+                plugin.getLogger().severe("Could not report integration failure to the player: "
+                        + schedulingException.getMessage());
+                if (retired != null) retired.run();
+            }
+        }
     }
 
     private Method findRunMethod(Class<?> schedulerType, int parameterCount) throws NoSuchMethodException {

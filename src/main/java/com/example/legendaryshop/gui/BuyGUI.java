@@ -1,6 +1,7 @@
 package com.example.legendaryshop.gui;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.gui.ShopInventoryHolder;
 import com.example.legendaryshop.model.CurrencyType;
 import com.example.legendaryshop.model.PurchaseContext;
 import org.bukkit.Bukkit;
@@ -46,7 +47,8 @@ public class BuyGUI {
 
         String prefix = plugin.getConfig().getString("gui.buy-gui-title-prefix", "Mua - ");
         String name = context.getDisplayName() != null ? context.getDisplayName() : GuiUtil.properCase(context.getItemId());
-        Inventory inv = Bukkit.createInventory(null, 27, GuiUtil.colorize(prefix + ChatColorStrip(name)));
+        Inventory inv = ShopInventoryHolder.create(ShopInventoryHolder.Type.BUY, context.getCategory(), 27,
+                GuiUtil.colorize(prefix + ChatColorStrip(name)));
 
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
         for (int i = 0; i < 27; i++) {

@@ -3,6 +3,7 @@ package com.example.legendaryshop.listeners;
 import com.example.legendaryshop.gui.HistoryGUI;
 import com.example.legendaryshop.security.TransactionAuditManager;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -15,15 +16,22 @@ public final class HistoryGUIListener implements Listener {
         this.historyGUI = historyGUI;
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        boolean listView = HistoryGUI.LIST_TITLE.equals(title);
-        boolean detailsView = HistoryGUI.DETAILS_TITLE.equals(title);
-        if (!listView && !detailsView) return;
+        Inventory top = event.getView().getTopInventory();
+        boolean listView = historyGUI.isListInventory(top);
+        boolean detailsView = historyGUI.isDetailsInventory(top);
+        boolean loadingView = historyGUI.isLoadingInventory(top);
+        if (!listView && !detailsView && !loadingView) return;
 
         event.setCancelled(true);
+        if (!player.hasPermission("aetherisshop.history")) {
+            player.closeInventory();
+            player.sendMessage(org.bukkit.ChatColor.RED + "You no longer have permission to view transaction history.");
+            return;
+        }
+        if (loadingView) return;
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         int slot = event.getSlot();
 
@@ -66,10 +74,11 @@ public final class HistoryGUIListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
-        String title = event.getView().getTitle();
-        if (HistoryGUI.LIST_TITLE.equals(title) || HistoryGUI.DETAILS_TITLE.equals(title)) {
+        Inventory top = event.getView().getTopInventory();
+        if (historyGUI.isListInventory(top) || historyGUI.isDetailsInventory(top)
+                || historyGUI.isLoadingInventory(top)) {
             event.setCancelled(true);
         }
     }

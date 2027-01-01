@@ -54,10 +54,10 @@ permissions:
     default: true
   legendaryshop.use:
     description: Legacy permission node; retained for existing permission setups.
-    default: true
+    default: false
   legendaryshop.admin:
     description: Legacy permission node; retained for existing permission setups.
-    default: op
+    default: false
   legendaryshop.sell:
     description: Legacy permission node; retained for existing permission setups.
-    default: true
+    default: false

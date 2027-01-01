@@ -1,6 +1,7 @@
 package com.example.legendaryshop.gui;
 
 import com.example.legendaryshop.LegendaryShop;
+import com.example.legendaryshop.gui.ShopInventoryHolder;
 import com.example.legendaryshop.util.ShopPagination;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -38,7 +39,8 @@ public final class ShardShopGUI {
         int size = pageCount > 1 ? 54 : Math.min(54, (1 + rows + 1) * 9);
 
         String title = plugin.getConfig().getString("gui.shard-shop-title", "Shop - Shard");
-        Inventory inventory = Bukkit.createInventory(null, size, GuiUtil.colorize(title));
+        Inventory inventory = ShopInventoryHolder.create(ShopInventoryHolder.Type.SHARD, null, size,
+                GuiUtil.colorize(title));
         ItemStack filler = GuiUtil.filler(Material.GRAY_STAINED_GLASS_PANE);
         for (int slot = 0; slot < size; slot++) inventory.setItem(slot, filler);
 

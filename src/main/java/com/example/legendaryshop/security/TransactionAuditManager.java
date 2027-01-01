@@ -40,7 +40,7 @@ public final class TransactionAuditManager {
         boolean auditEnabled = plugin.getConfig().getBoolean("security.audit-log-enabled", true);
         boolean historyEnabled = plugin.getConfig().getBoolean("history.enabled", true);
         if (!auditEnabled && !historyEnabled) return;
-        if (player == null || quantity < 0 || !Double.isFinite(total)) return;
+        if (player == null || !isValidHistoryRecord(event, quantity, currency, total, item, player.getName())) return;
 
         String line = String.join(",",
                 csv(Instant.now().toString()),
@@ -108,15 +108,21 @@ public final class TransactionAuditManager {
                                 if (playerId != null && !playerId.toString().equalsIgnoreCase(uuid)) continue;
                                 if (normalizedName != null && !normalizedName.equals(name.toLowerCase(Locale.ROOT))) continue;
                                 if (!matchesFilter(event, normalizedFilter)) continue;
+                                int quantity = Integer.parseInt(fields.get(5));
+                                double total = Double.parseDouble(fields.get(7));
+                                String currency = fields.get(6);
+                                if (!isValidHistoryRecord(event, quantity, currency, total, fields.get(4), name)) {
+                                    continue;
+                                }
                                 entries.add(new HistoryEntry(
                                         Instant.parse(fields.get(0)),
                                         event,
                                         uuid,
                                         name,
                                         fields.get(4),
-                                        Integer.parseInt(fields.get(5)),
-                                        fields.get(6),
-                                        Double.parseDouble(fields.get(7))
+                                        quantity,
+                                        currency,
+                                        total
                                 ));
                             } catch (RuntimeException malformedLine) {
                                 // Skip malformed or partially written rows without breaking history.
@@ -155,6 +161,20 @@ public final class TransactionAuditManager {
         if (filter == null) return "ALL";
         String value = filter.toUpperCase(Locale.ROOT);
         return value.equals("BUY") || value.equals("SELL") ? value : "ALL";
+    }
+
+    static boolean isValidHistoryRecord(String event, int quantity, String currency,
+                                         double total, String item, String playerName) {
+        boolean supportedEvent = "PURCHASE".equalsIgnoreCase(event)
+                || "SELL_HAND".equalsIgnoreCase(event)
+                || "SELL_ALL".equalsIgnoreCase(event)
+                || "SELL_GUI".equalsIgnoreCase(event);
+        boolean supportedCurrency = "MONEY".equalsIgnoreCase(currency)
+                || "SHARDS".equalsIgnoreCase(currency);
+        return quantity >= 1 && Double.isFinite(total) && total > 0.0
+                && item != null && !item.isBlank()
+                && playerName != null && !playerName.isBlank()
+                && supportedEvent && supportedCurrency;
     }
 
     static List<String> parseCsvLine(String line) {
